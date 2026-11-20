@@ -1,4 +1,5 @@
 # BUNYAN incremental update
+- [x] Restore the previous-project dropdown with demo lands plus newest saved projects and activate the engineering upload section; verify unchanged saving and landing entry.
 - [x] Save confirmed projects privately in Cloud, prevent duplicates, and show success/error feedback.
 - [x] Replace previous-project examples with saved projects, restore details, and confirm deletion.
 - [x] Serve the landing page at / and preserve workspace/navigation at /workspace; verify persistence and flows.

@@ -14,7 +14,7 @@ type Phase = 'idle' | 'checking' | 'ready' | 'analyzing' | 'analyzed' | 'fixing'
 const ANALYSIS_MS = 2200, FIX_MS = 1400;
 const PdfCanvas = lazy(() => import('./PdfCanvas'));
 
-export function UploadPanel({ active, onAnalysis, onSource, onBlueprint }: { active: boolean; onAnalysis?: (supported: boolean) => void; onSource?: (ref: SourceReference) => void; onBlueprint?: (scene: BlueprintScene | null) => void }) {
+export function UploadPanel({ onAnalysis, onSource, onBlueprint }: { active: boolean; onAnalysis?: (supported: boolean) => void; onSource?: (ref: SourceReference) => void; onBlueprint?: (scene: BlueprintScene | null) => void }) {
   const [file, setFile] = useState<File | null>(null), [url, setUrl] = useState<string | null>(null), [name, setName] = useState<string | null>(null);
   const [sample, setSample] = useState(false), [phase, setPhase] = useState<Phase>('idle');
   const [isolate, setIsolate] = useState<number | null>(null), [roof, setRoof] = useState(true);
@@ -32,7 +32,7 @@ export function UploadPanel({ active, onAnalysis, onSource, onBlueprint }: { act
 
   const reset = () => { clearTimer(); token.current++; setFile(null); setName(null); setSample(false); setPhase('idle'); setVersion('before'); setHighlight(null); setIsolate(null); setRoof(true); setViewing(false); if (input.current) input.current.value = ''; };
   const upload = async (selected: File) => {
-    if (!active) return; reset(); const id = token.current;
+    reset(); const id = token.current;
     setFile(selected); setName(selected.name); setPhase('checking');
     const recognized = selected.type === 'application/pdf' || selected.name.toLowerCase().endsWith('.pdf') ? await isPreparedSample(selected).catch(() => false) : false;
     if (id !== token.current) return; // the document changed while hashing
@@ -48,11 +48,11 @@ export function UploadPanel({ active, onAnalysis, onSource, onBlueprint }: { act
   const docUrl = sample ? (version === 'after' && fixed ? blueprintDocuments.after.url : (file ? url : blueprintDocuments.before.url)) : url;
 
   return <section className="glass shrink-0 rounded-2xl p-2.5">
-    <div className="mb-2 flex items-center justify-between gap-2 text-sm font-semibold"><span>تحليل المخطط الهندسي</span><span className="text-[10px] font-normal text-ivory/50">PDF · PNG · JPG · DWG (قريبًا)</span></div>
+    <div className="mb-2 flex items-center justify-between gap-2 text-sm font-semibold"><span>تحليل المخطط الهندسي</span><span className="text-[10px] font-normal text-ivory/50">PDF · PNG · JPG</span></div>
     <input ref={input} type="file" aria-label="رفع المخطط" accept=".pdf,.png,.jpg,.jpeg" className="hidden" onChange={e => { const selected = e.target.files?.[0]; if (selected) void upload(selected); }} />
     {phase === 'idle' ? <div onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const selected = e.dataTransfer.files[0]; if (selected) void upload(selected); }} className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-ivory/25 p-3 text-xs text-ivory/70">
       <p className="w-full leading-relaxed text-ivory/80">ارفع مخططك لعرضه ثلاثي الأبعاد وفحص مطابقته للاشتراطات.</p>
-      <Button variant="ghost" disabled={!active} className="h-auto flex-1 whitespace-normal p-0 text-xs hover:bg-transparent hover:text-sand" onClick={() => input.current?.click()}><Upload className="text-sand" />اسحب الملف هنا أو اضغط للرفع</Button>
+      <Button variant="ghost" className="h-auto flex-1 whitespace-normal p-0 text-xs hover:bg-transparent hover:text-sand" onClick={() => input.current?.click()}><Upload className="text-sand" />اسحب الملف هنا أو اضغط للرفع</Button>
     </div> : <div className="space-y-2 text-xs">
       <div className="flex gap-2 rounded-lg bg-ivory/5 p-2"><FileText className="h-4 w-4 shrink-0 text-sand" /><span className="min-w-0 flex-1 truncate">{name}</span><Button variant="ghost" className="h-auto p-0 text-xs text-ivory/50" onClick={reset}>تغيير</Button></div>
       {phase === 'checking' ? <div role="status" className="flex gap-2 text-sand"><Loader2 className="h-4 w-4 animate-spin" />جارٍ قراءة الملف…</div>
