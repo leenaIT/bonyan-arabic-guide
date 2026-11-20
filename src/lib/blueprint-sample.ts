@@ -1,11 +1,23 @@
 import sample from '@/data/blueprint-sample.json';
 import beforeAsset from '@/assets/bunyan-blueprint-before.pdf.asset.json';
 import afterAsset from '@/assets/bunyan-blueprint-after.pdf.asset.json';
+import reference1Asset from '@/assets/reference-1.pdf.asset.json';
+import reference2Asset from '@/assets/reference-2.pdf.asset.json';
+import type { SourceReference } from './workspace-data';
 
 export { sample as blueprintSample };
 export type BlueprintVersion = 'before' | 'after';
 export type BlueprintFindingId = 'V-01' | 'V-02';
 export type BlueprintScene = { version: BlueprintVersion; highlight: BlueprintFindingId | null; isolate: number | null; roof: boolean };
+
+export const blueprintReferenceSources = [
+  { id: 'reference-1', title: 'reference-1.pdf', authority: 'وزارة البلديات والإسكان', url: reference1Asset.url, pages: 42 },
+  { id: 'reference-2', title: 'reference-2.pdf', authority: 'وزارة البلديات والإسكان', url: reference2Asset.url, pages: 42 },
+];
+export const blueprintReferences: Record<BlueprintFindingId, SourceReference> = {
+  'V-01': { documentId: 'reference-1', page: 18, clause: 'البند 4-1 (1) — نسبة البناء بالدور الأرضي 75%' },
+  'V-02': { documentId: 'reference-2', page: 18, clause: 'البند 4-1 (3) — نسبة مساحة الملحق العلوي 70%' },
+};
 
 export const blueprintDocuments: Record<BlueprintVersion, { url: string; filename: string }> = {
   before: { url: beforeAsset.url, filename: 'bunyan-blueprint-before.pdf' },

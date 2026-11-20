@@ -4,9 +4,10 @@ import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Maximize2, ExternalLink } f
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { sources, type SourceReference } from '@/lib/workspace-data';
+import { blueprintReferenceSources } from '@/lib/blueprint-sample';
 const PdfCanvas = lazy(() => import('./PdfCanvas'));
 export function PdfViewer({ reference, onClose }: { reference: SourceReference | null; onClose: () => void }) {
-  const source = sources.find(s => s.id === reference?.documentId);
+  const source = [...sources, ...blueprintReferenceSources].find(s => s.id === reference?.documentId);
   return <Dialog open={!!source} onOpenChange={open => { if (!open) onClose(); }}>
     {source && reference && <ViewerContent key={`${source.id}-${reference.page}`} source={source} reference={reference} />}
   </Dialog>;

@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { BlueprintPdfDialog } from './BlueprintPdfDialog';
 import { cn } from '@/lib/utils';
 import type { SourceReference } from '@/lib/workspace-data';
-import { blueprintSample, blueprintDocuments, evaluateFinding, formatArea, formatPercent, isPreparedSample, type BlueprintFindingId, type BlueprintScene, type BlueprintVersion } from '@/lib/blueprint-sample';
+import { blueprintSample, blueprintDocuments, blueprintReferences, evaluateFinding, formatArea, formatPercent, isPreparedSample, type BlueprintFindingId, type BlueprintScene, type BlueprintVersion } from '@/lib/blueprint-sample';
 
 type Phase = 'idle' | 'checking' | 'ready' | 'analyzing' | 'analyzed' | 'fixing' | 'fixed';
 const ANALYSIS_MS = 2200, FIX_MS = 1400;
@@ -71,7 +71,7 @@ export function UploadPanel({ active, onAnalysis, onSource, onBlueprint }: { act
           {fixed && <div className="flex gap-1" role="group" aria-label="نسخة المخطط">{(['before', 'after'] as const).map(v => <Button key={v} variant="ghost" size="sm" onClick={() => setVersion(v)} className={cn('h-7 flex-1 text-xs', version === v ? 'bg-olive text-ivory' : 'bg-ivory/10')}>{v === 'before' ? 'قبل الإصلاح' : 'بعد الإصلاح'}</Button>)}</div>}
           <ul className="max-h-64 space-y-2 overflow-y-auto pe-1">{blueprintSample.findings.map(f => {
             const id = f.id as BlueprintFindingId, r = evaluateFinding(id, 'before'), selected = highlight === id;
-            return <li key={id}><RegulatoryResultCard title={`${id} · ${f.title}`} tone={fixed ? 'ok' : 'bad'} status={fixed ? 'عولجت في REV B' : 'مخالفة'} selected={selected} disabled={phase !== 'analyzed'} onSelect={() => select(selected ? null : id)} references={<ResultReferenceButton onClick={() => onSource?.({ documentId: blueprintSample.reference.documentId, page: blueprintSample.reference.page, clause: `${f.clause} — القسم ${blueprintSample.reference.section}، الصفحة المطبوعة ${blueprintSample.reference.printedPage}` })}><BookOpen />عرض المرجع</ResultReferenceButton>}>
+            return <li key={id}><RegulatoryResultCard title={`${id} · ${f.title}`} tone={fixed ? 'ok' : 'bad'} status={fixed ? 'عولجت في REV B' : 'مخالفة'} selected={selected} disabled={phase !== 'analyzed'} onSelect={() => select(selected ? null : id)} references={<ResultReferenceButton onClick={() => onSource?.(blueprintReferences[id])}><BookOpen />عرض المرجع</ResultReferenceButton>}>
               {'assumption' in f && f.assumption && <p className="mt-1 text-[11px] text-warn">{f.assumption}</p>}
               <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px]">
                 <dt className="text-ivory/55">الحالي</dt><dd>{formatArea(r.current)} م² / {formatPercent(r.ratio)}</dd>

@@ -1,8 +1,20 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { evaluateFinding, formatArea, isPreparedSample, sampleAreas } from './blueprint-sample';
+import { blueprintReferences, blueprintReferenceSources, evaluateFinding, formatArea, isPreparedSample, sampleAreas } from './blueprint-sample';
 
 describe('prepared blueprint sample', () => {
+  it('maps the 75% ground-floor finding to reference-1 PDF page 18', () => {
+    expect(blueprintReferences['V-01'].documentId).toBe('reference-1');
+    expect(blueprintReferences['V-01'].page).toBe(18);
+    expect(blueprintReferenceSources.find(s => s.id === blueprintReferences['V-01'].documentId)?.url).toMatch(/\/reference-1\.pdf$/);
+  });
+  it('maps the 70% upper-annex finding to a separate reference-2 PDF page 18', () => {
+    expect(blueprintReferences['V-02'].documentId).toBe('reference-2');
+    expect(blueprintReferences['V-02'].page).toBe(18);
+    const source = blueprintReferenceSources.find(s => s.id === blueprintReferences['V-02'].documentId);
+    expect(source?.url).toMatch(/\/reference-2\.pdf$/);
+    expect(source?.url).not.toBe(blueprintReferenceSources[0]?.url);
+  });
   it('REV A ground floor is 160.08 m² = 80% of the 200.10 m² plot, exceeding 75% by 10.005 m²', () => {
     const r = evaluateFinding('V-01', 'before');
     expect(formatArea(r.current)).toBe('160.08');
