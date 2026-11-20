@@ -28,4 +28,4 @@
 - [x] Replace missing logos, villa image and favicon with supplied files.
 - [ ] Re-upload 2 regulatory PDFs — waiting on the files from the user.
 - [x] Prepared-blueprint simulation: upload/recognize REV A, review V-01/V-02, fix to REV B, 3D before/after, export.
-- [ ] Focused update: remove sample sentence, unify 3D materials/details and result cards, verify both journeys and before/after states.
+- [x] Focused update: remove sample sentence, unify 3D materials/details and result cards, verify both journeys and before/after states.
