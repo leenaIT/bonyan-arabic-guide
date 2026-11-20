@@ -5,7 +5,7 @@ import afterAsset from '@/assets/bunyan-blueprint-after.pdf.asset.json';
 export { sample as blueprintSample };
 export type BlueprintVersion = 'before' | 'after';
 export type BlueprintFindingId = 'V-01' | 'V-02';
-export type BlueprintScene = { version: BlueprintVersion; highlight: BlueprintFindingId | null };
+export type BlueprintScene = { version: BlueprintVersion; highlight: BlueprintFindingId | null; isolate: number | null; roof: boolean };
 
 export const blueprintDocuments: Record<BlueprintVersion, { url: string; filename: string }> = {
   before: { url: beforeAsset.url, filename: 'bunyan-blueprint-before.pdf' },
