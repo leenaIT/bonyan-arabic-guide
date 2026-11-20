@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ClientOnly } from '@tanstack/react-router';
 import { Link } from '@tanstack/react-router';
-import { Upload, FileText, Loader2, Eye, CheckCircle2, Wrench, Download, AlertTriangle, BookOpen } from 'lucide-react';
+import { Upload, FileText, Loader2, Eye, CheckCircle2, Wrench, Download, BookOpen } from 'lucide-react';
+import { RegulatoryResultCard, ResultReferenceButton } from './RegulatoryResultCard';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { BlueprintPdfDialog } from './BlueprintPdfDialog';
@@ -57,7 +58,6 @@ export function UploadPanel({ active, onAnalysis, onSource, onBlueprint }: { act
       {phase === 'checking' ? <div role="status" className="flex gap-2 text-sand"><Loader2 className="h-4 w-4 animate-spin" />جارٍ قراءة الملف…</div>
       : !sample ? <div className="flex flex-wrap items-center gap-2"><span className="leading-relaxed text-ivory/60">معاينة فقط: المحاكاة الحالية تدعم المخطط النموذجي المُعدّ (bunyan-blueprint-before.pdf) ولا تحلل محتوى الملفات الأخرى.</span><Button variant="ghost" size="sm" onClick={() => setViewing(true)} className="h-auto p-1 text-sand"><Eye />معاينة الملف</Button></div>
       : <div className="space-y-2">
-        <div className="rounded-md bg-warn/15 px-2 py-1 text-[11px] leading-relaxed text-warn">{blueprintSample.label} · {blueprintSample.separationNote}</div>
         <div className="flex flex-wrap gap-2"><Button variant="ghost" size="sm" onClick={() => setViewing(true)} className="h-auto p-1 text-sand"><Eye />عرض المخطط ({fixed && version === 'after' ? 'REV B' : 'REV A'})</Button>
 </div>
         {docUrl && <button type="button" onClick={() => setViewing(true)} aria-label="معاينة المخطط المرفوع" className="block w-full overflow-hidden rounded-md border border-ivory/10 bg-ivory"><ClientOnly fallback={<div className="aspect-[3/2]" />}><Suspense fallback={<div className="aspect-[3/2]" />}><PdfCanvas url={docUrl} page={1} zoom={1} width={300} onLoad={() => {}} /></Suspense></ClientOnly></button>}
@@ -71,12 +71,7 @@ export function UploadPanel({ active, onAnalysis, onSource, onBlueprint }: { act
           {fixed && <div className="flex gap-1" role="group" aria-label="نسخة المخطط">{(['before', 'after'] as const).map(v => <Button key={v} variant="ghost" size="sm" onClick={() => setVersion(v)} className={cn('h-7 flex-1 text-xs', version === v ? 'bg-olive text-ivory' : 'bg-ivory/10')}>{v === 'before' ? 'قبل الإصلاح' : 'بعد الإصلاح'}</Button>)}</div>}
           <ul className="max-h-64 space-y-2 overflow-y-auto pe-1">{blueprintSample.findings.map(f => {
             const id = f.id as BlueprintFindingId, r = evaluateFinding(id, 'before'), selected = highlight === id;
-            return <li key={id} className={cn('rounded-lg border p-2 leading-relaxed', selected ? 'border-bad bg-bad/10' : 'border-ivory/10 bg-ivory/5')}>
-              <button type="button" className="flex w-full items-start gap-2 text-right" aria-pressed={selected} disabled={phase !== 'analyzed'} onClick={() => select(selected ? null : id)}>
-                {fixed ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bad" />}
-                <span className="flex-1 font-semibold">{id} · {f.title}</span>
-                <span className={cn('rounded px-1 text-[10px]', fixed ? 'bg-ok/20 text-ok' : 'bg-bad/20 text-bad')}>{fixed ? 'عولجت في REV B' : 'مخالفة'}</span>
-              </button>
+            return <li key={id}><RegulatoryResultCard title={`${id} · ${f.title}`} tone={fixed ? 'ok' : 'bad'} status={fixed ? 'عولجت في REV B' : 'مخالفة'} selected={selected} disabled={phase !== 'analyzed'} onSelect={() => select(selected ? null : id)} references={<ResultReferenceButton onClick={() => onSource?.({ documentId: blueprintSample.reference.documentId, page: blueprintSample.reference.page, clause: `${f.clause} — القسم ${blueprintSample.reference.section}، الصفحة المطبوعة ${blueprintSample.reference.printedPage}` })}><BookOpen />عرض المرجع</ResultReferenceButton>}>
               {'assumption' in f && f.assumption && <p className="mt-1 text-[11px] text-warn">{f.assumption}</p>}
               <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px]">
                 <dt className="text-ivory/55">الحالي</dt><dd>{formatArea(r.current)} م² / {formatPercent(r.ratio)}</dd>
@@ -85,8 +80,7 @@ export function UploadPanel({ active, onAnalysis, onSource, onBlueprint }: { act
               </dl>
               <p className="mt-1 text-[11px] text-ivory/75">{f.explanation}</p>
               <p className="mt-1 text-[11px]"><span className="text-olive">التصحيح المختار: </span>{f.correction}</p>
-              <Button variant="link" size="sm" className="h-auto p-0 text-[11px] text-sand" onClick={() => onSource?.({ documentId: blueprintSample.reference.documentId, page: blueprintSample.reference.page, clause: `${f.clause} — القسم ${blueprintSample.reference.section}، الصفحة المطبوعة ${blueprintSample.reference.printedPage}` })}><BookOpen />عرض المرجع</Button>
-            </li>;
+            </RegulatoryResultCard></li>;
           })}</ul>
           <p className="text-[10px] leading-relaxed text-ivory/55">يبقى تعارض نسبة 70% و75% بين مصادر القطعة 725 قيد مراجعة المختص، ولا تعني معالجة هذين البندين اكتمال المراجعة التنظيمية أو الهندسية.</p>
           {phase === 'analyzed' && <Button onClick={fix} className="h-auto w-full bg-olive py-1.5 text-xs hover:bg-olive/80"><Wrench />إصلاح المخالفات</Button>}

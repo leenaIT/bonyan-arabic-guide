@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { illustrativeCoveragePolygon, parcelFrame } from '@/lib/geometry';
 import type { ParcelElement } from '@/lib/illustration-details';
 import type { EnvelopeProps } from '@/components/Envelope3D';
+import { sceneColors, architecturalFinish } from './scene-materials';
 
 export type Comparison = 'first' | 'second' | 'both';
 export type Illustration = { coverage: [number, number]; floors: number; comparison: Comparison; footprint: boolean; floorsVisible: boolean; references: boolean };
@@ -46,8 +47,7 @@ export default function ParcelIllustration({ parcelPolygon = [], illustration, l
   const coverageSelected = selectedElement === 'shared' || selectedElement === 'difference';
   const frame = parcelFrame(parcelPolygon);
   if (!illustration || parcelPolygon.length < 3) return null;
-  const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--scene-${name}`).trim();
-  const colors = { ground: token('ground'), parcel: token('parcel'), line: token('line'), ok: token('common'), bad: token('discrepancy'), warn: token('review'), wall: token('wall'), slab: token('slab'), glass: token('glass'), door: token('door') };
+  const colors = sceneColors();
   const first = illustrativeCoveragePolygon(parcelPolygon, Math.min(...illustration.coverage));
   const second = illustrativeCoveragePolygon(parcelPolygon, Math.max(...illustration.coverage));
   const difference = surface(second);
@@ -57,7 +57,7 @@ export default function ParcelIllustration({ parcelPolygon = [], illustration, l
   // A smaller architectural mass leaves both illustrative comparison surfaces visible.
   const width = modelFrame.width * .86, depth = modelFrame.depth * .78;
   const floorHeight = 3.2; // Illustrative material/model proportions, never a regulatory height.
-  const box = (w: number, h: number, d: number, position: [number, number, number], color: string, element: ParcelElement = 'ground') => <mesh {...events(element)} position={position} castShadow={!coverageSelected} receiveShadow><boxGeometry args={[w, h, d]} /><meshStandardMaterial key={coverageSelected ? 'transparent' : 'solid'} color={color} transparent={coverageSelected} opacity={coverageSelected ? .12 : 1} depthWrite={!coverageSelected} emissive={selectedElement === element ? colors.warn : color} emissiveIntensity={selectedElement === element ? .35 : 0} roughness={color === colors.glass ? .2 : .8} metalness={color === colors.glass ? .25 : 0} /><Edges color={colors.line} transparent opacity={coverageSelected ? .15 : 1} threshold={25} /></mesh>;
+  const box = (w: number, h: number, d: number, position: [number, number, number], color: string, element: ParcelElement = 'ground') => <mesh {...events(element)} position={position} castShadow={!coverageSelected} receiveShadow><boxGeometry args={[w, h, d]} /><meshStandardMaterial key={coverageSelected ? 'transparent' : 'solid'} {...architecturalFinish(color === colors.glass)} color={color} transparent={coverageSelected} opacity={coverageSelected ? .12 : 1} depthWrite={!coverageSelected} emissive={selectedElement === element ? colors.warn : color} emissiveIntensity={selectedElement === element ? .35 : 0} /><Edges color={colors.line} transparent opacity={coverageSelected ? .15 : 1} threshold={25} /></mesh>;
   return <group>
     <mesh rotation-x={-Math.PI / 2} position={[frame.center[0], -.09, frame.center[1]]} onClick={() => onElementSelect?.(null)} receiveShadow><planeGeometry args={[frame.width * 5, frame.width * 5]} /><meshStandardMaterial color={colors.ground} /></mesh>
     <mesh rotation-x={-Math.PI / 2} position={[0, .02, 0]} onClick={() => onElementSelect?.(null)} receiveShadow><shapeGeometry args={[surface(parcelPolygon)]} /><meshStandardMaterial color={colors.parcel} /></mesh>

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand";
 import { Assistant } from "@/components/workspace/Assistant";
 import { UploadPanel } from "@/components/workspace/UploadPanel";
+import { RegulatoryResultCard, ResultReferenceButton } from '@/components/workspace/RegulatoryResultCard';
 import { PdfViewer } from "@/components/workspace/PdfViewer";
 import { parcel, regulations, canActivateWorkspace, type SourceReference } from "@/lib/workspace-data";
 import { projectParcel } from "@/lib/geometry";
@@ -70,7 +71,7 @@ function Workspace() {
   const props = { parcel: bounds, parcelPolygon: polygon, setbacks: { front: 0, rear: 0, side: 0 }, maxHeight: 0, layers: { envelope: false, restricted: false, unresolved: retrieved, building: retrieved, context: false, dims: false }, view, building: null,
     illustration: { coverage: [firstCoverage?.ratio ?? 0, secondCoverage?.ratio ?? 0] as [number, number], floors: regulations.verifiedDisplayParameters.floors.count, comparison: COMPARISON_MODE, footprint: retrieved, floorsVisible: retrieved, references: false } };
   const sceneProps = blueprint ? { ...props, parcel: { width: samplePlot.width, depth: samplePlot.depth }, parcelPolygon: samplePolygon, blueprint, illustration: undefined } : props;
-  const sampleCaption = blueprint ? `${blueprintSample.label} · ${blueprintSample.versions[blueprint.version].rev} · ${blueprintSample.separationNote}` : null;
+  const sampleCaption = blueprint ? blueprintSample.versions[blueprint.version].rev : null;
   const completeReview = () => setRetrieved(true);
   const command = (kind: 'reset' | 'in' | 'out') => setCameraCommand(c => ({ id: c.id + 1, kind }));
   const sourceCaption = regulations.verifiedDisplayParameters.coverageScenarios.map(scenario => `${sources.find(s => s.id === scenario.source.documentId)?.title} ${scenario.ratio * 100}% · صفحة ${scenario.source.page}`).join(' ↔ ');
@@ -113,9 +114,9 @@ function Workspace() {
       <div className="flex flex-wrap items-center gap-2 border-b border-ivory/10 p-3 pr-12">{views.map(([key, label]) => <Button variant="ghost" size="sm" key={key} onClick={() => setView(key)} className={cn("text-xs", view === key ? "bg-olive text-ivory" : "bg-ivory/10")}>{label}</Button>)}<Button variant="ghost" size="icon" aria-label="إعادة ضبط العرض" title="إعادة ضبط العرض" onClick={() => { setView('perspective'); command('reset'); }}><RotateCcw /></Button><Button variant="ghost" size="icon" aria-label="تكبير" title="تكبير" onClick={() => command('in')}><Plus /></Button><Button variant="ghost" size="icon" aria-label="تصغير" title="تصغير" onClick={() => command('out')}><Minus /></Button></div>
       <div className="flex min-h-0 w-full flex-1 flex-col md:flex-row">
         {detail && !blueprint && <aside aria-label="تفاصيل الجزء المحدد" className="glass z-10 max-h-[34%] shrink-0 overflow-y-auto border-b border-ivory/10 p-4 md:max-h-none md:w-64 md:border-b-0 md:border-l">
-          <h3 className="text-sm font-semibold">{detail.name}</h3>
-          <dl className="mt-3 space-y-3 text-xs leading-relaxed"><div><dt className="text-ivory/60">القيمة الموثقة</dt><dd>{detail.value}</dd></div><div><dt className="text-ivory/60">المساحة بالمتر المربع</dt><dd>غير متاحة في ملف الاشتراطات</dd></div><div><dt className="text-ivory/60">الحالة</dt><dd className={detail.unresolved ? 'text-warn' : 'text-olive'}>{detail.status}</dd></div></dl>
-          <div className="mt-4 space-y-2"><p className="text-xs text-ivory/60">المصدر</p>{detail.sources.length ? detail.sources.map(ref => <Button key={`${ref.documentId}:${ref.page}`} variant="link" className="h-auto w-full justify-start whitespace-normal p-0 text-right text-xs leading-relaxed text-sand" onClick={() => setSource(ref)}>{sources.find(s => s.id === ref.documentId)?.title} · صفحة {ref.page}</Button>) : <p className="text-xs text-ivory/60">مرجع الحدود غير متاح في ملف الاشتراطات</p>}</div>
+          <RegulatoryResultCard title={detail.name} status={detail.status} tone={detail.unresolved ? 'warn' : 'ok'} references={<><p>المصدر</p>{detail.sources.length ? detail.sources.map(ref => <ResultReferenceButton key={`${ref.documentId}:${ref.page}`} onClick={() => setSource(ref)}>{sources.find(s => s.id === ref.documentId)?.title} · صفحة {ref.page}</ResultReferenceButton>) : <p>مرجع الحدود غير متاح في ملف الاشتراطات</p>}</>}>
+            <dl className="space-y-2"><div><dt className="text-ivory/60">القيمة الموثقة</dt><dd>{detail.value}</dd></div><div><dt className="text-ivory/60">المساحة بالمتر المربع</dt><dd>غير متاحة في ملف الاشتراطات</dd></div></dl>
+          </RegulatoryResultCard>
         </aside>}
         <div className="relative min-h-0 min-w-0 flex-1">{!blueprint && <p className="glass pointer-events-none absolute inset-x-3 top-3 z-10 rounded-md px-3 py-2 text-center text-xs">اضغط على أي جزء لعرض تفاصيله</p>}<Scene3D {...sceneProps} selectedElement={selectedElement} onElementSelect={setSelectedElement} layers={{ ...props.layers, dims: true }} cameraCommand={cameraCommand} /></div>
       </div>

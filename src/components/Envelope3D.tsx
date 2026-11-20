@@ -8,6 +8,7 @@ import type { BlueprintScene } from '@/lib/blueprint-sample';
 import { polygonCenter, parcelFrame } from '@/lib/geometry';
 import { regulations } from '@/lib/workspace-data';
 import type { ParcelElement } from '@/lib/illustration-details';
+import { sceneColors } from './workspace/scene-materials';
 
 export type View = "perspective" | "top" | "front" | "side";
 export type Layer = "envelope" | "restricted" | "unresolved" | "building" | "dims" | "context";
@@ -220,20 +221,21 @@ export default function Envelope3D(props: EnvelopeProps) {
   const [ready, setReady] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const size = Math.max(props.parcel.width, props.parcel.depth);
+  const colors = sceneColors();
   return (
     <div ref={ref} className={`relative h-full w-full ${props.illustration ? 'parcel-scene' : ''}`} data-scene-ready={ready ? "" : undefined}>
       <Canvas onPointerMissed={() => props.onElementSelect?.(null)} shadows dpr={[1, 2]} camera={{ fov: 38, near: 0.5, far: 800, position: [40, 35, 45] }} onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; requestAnimationFrame(() => setReady(true)); }}>
-        <color attach="background" args={["#efeae0"]} />
-        <fog attach="fog" args={["#efeae0", size * 3, size * 7]} />
+        <color attach="background" args={[colors.background]} />
+        <fog attach="fog" args={[colors.background, size * 3, size * 7]} />
         <ambientLight intensity={0.55} />
         <directionalLight position={[30, 50, 25]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-50} shadow-camera-right={50} shadow-camera-top={50} shadow-camera-bottom={-50} />
         <Environment resolution={64}>
           <Lightformer intensity={1.6} position={[0, 6, 0]} scale={[12, 12, 1]} rotation-x={Math.PI / 2} />
-          <Lightformer intensity={0.8} color="#e9dcc2" position={[-6, 2, 2]} rotation-y={Math.PI / 2} scale={[20, 2, 1]} />
+          <Lightformer intensity={0.8} color={colors.light} position={[-6, 2, 2]} rotation-y={Math.PI / 2} scale={[20, 2, 1]} />
         </Environment>
         {props.blueprint ? <BlueprintIllustration scene={props.blueprint} showLabels={!!props.layers?.dims} /> : props.illustration ? <ParcelIllustration {...props} /> : <Scene {...props} />}
         <ContactShadows position={[0, 0.03, 0]} opacity={0.25} scale={size * 3} blur={2.5} far={20} />
-        <OrbitControls makeDefault enableDamping={!props.illustration} enabled={props.interactive !== false} autoRotate={!!props.autoRotate} autoRotateSpeed={0.6} maxPolarAngle={Math.PI / 2.05} minDistance={15} maxDistance={180} />
+        <OrbitControls makeDefault enableDamping={!props.illustration && !props.blueprint} enabled={props.interactive !== false} autoRotate={!!props.autoRotate} autoRotateSpeed={0.6} maxPolarAngle={Math.PI / 2.05} minDistance={15} maxDistance={180} />
         <CameraRig view={props.view ?? "perspective"} size={size} polygon={props.parcelPolygon} illustrative={!!props.illustration || !!props.blueprint} command={props.cameraCommand} />
       </Canvas>
       {props.illustration && !props.blueprint && !props.onElementSelect && <aside dir="rtl" className="parcel-scene-summary" aria-label="دليل ألوان التصور التنظيمي">

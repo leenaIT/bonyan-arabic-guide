@@ -1,9 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
-import { Line } from '@react-three/drei';
+import { Edges, Line } from '@react-three/drei';
 import * as THREE from 'three';
 import { Annotation } from './ParcelIllustration';
 import { blueprintSample, sampleAreas, formatArea, type BlueprintScene } from '@/lib/blueprint-sample';
+import { sceneColors, architecturalMaterial } from './scene-materials';
 
 /**
  * Browser-only architectural model of the prepared sample, traced from the supplied A-101 sheets.
@@ -67,17 +68,16 @@ const upperRooms: Record<1 | 2, Room[]> = {
 };
 
 export default function BlueprintIllustration({ scene, showLabels }: { scene: BlueprintScene; showLabels: boolean }) {
-  const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--scene-${name}`).trim();
-  const c = useMemo(() => ({ ground: token('ground'), parcel: token('parcel'), line: token('line'), bad: token('discrepancy'), ok: token('common'), wall: token('wall'), slab: token('slab'), glass: token('glass'), door: token('door') }), []);
+  const c = useMemo(sceneColors, []);
   const mat = useMemo(() => ({
-    wall: new THREE.MeshStandardMaterial({ color: c.wall, roughness: .85 }),
-    inner: new THREE.MeshStandardMaterial({ color: c.parcel, roughness: .9 }),
-    slab: new THREE.MeshStandardMaterial({ color: c.slab, roughness: .8 }),
-    floor: new THREE.MeshStandardMaterial({ color: c.parcel, roughness: .95 }),
-    glass: new THREE.MeshStandardMaterial({ color: c.glass, roughness: .15, metalness: .2, transparent: true, opacity: .75 }),
-    door: new THREE.MeshStandardMaterial({ color: c.door, roughness: .6 }),
+    wall: architecturalMaterial(c.wall),
+    inner: architecturalMaterial(c.wall),
+    slab: architecturalMaterial(c.slab),
+    floor: architecturalMaterial(c.parcel),
+    glass: architecturalMaterial(c.glass, true),
+    door: architecturalMaterial(c.door),
     bad: new THREE.MeshStandardMaterial({ color: c.bad, emissive: c.bad, emissiveIntensity: .35, roughness: .7 }),
-    stair: new THREE.MeshStandardMaterial({ color: c.slab, roughness: .7 }),
+    stair: architecturalMaterial(c.slab),
   }), [c]);
   useEffect(() => () => Object.values(mat).forEach(m => m.dispose()), [mat]);
 
@@ -102,7 +102,7 @@ export default function BlueprintIllustration({ scene, showLabels }: { scene: Bl
 
   const meshes: React.ReactNode[] = [];
   const box = (key: string, size: [number, number, number], pos: [number, number, number], m: THREE.Material, rotY = 0) =>
-    meshes.push(<mesh key={key} position={pos} rotation-y={rotY} material={m} castShadow receiveShadow><boxGeometry args={size} /></mesh>);
+    meshes.push(<mesh key={key} position={pos} rotation-y={rotY} material={m} castShadow receiveShadow><boxGeometry args={size} /><Edges color={c.line} threshold={25} /></mesh>);
 
   const wall = (key: string, s: WallSpec, y: number, highlighted: boolean) => {
     const horizontal = s.a[1] === s.b[1];
@@ -180,6 +180,18 @@ export default function BlueprintIllustration({ scene, showLabels }: { scene: Bl
     if (lv < levels - 1 || before) stair(`u${lv}-st`, y);
     if (lv < levels - 1 && scene.isolate == null) slab(`s${lv + 1}`, y + wallH, v.upperDepth, true, mat.slab);
   }
+  // Match the original villa's projecting slab bands, entrance canopy and facade fins.
+  for (let lv = 0; lv < levels; lv++) {
+    if (!visible(lv)) continue;
+    const depth = lv === 0 ? v.groundDepth : v.upperDepth;
+    const y = (lv + 1) * h - .1, front = Z(depth);
+    const finish = (lv === 0 && v01) || (lv === 2 && v02) ? mat.bad : mat.slab;
+    box(`band-front-${lv}`, [10.22, .2, .22], [0, y, front], finish);
+    box(`band-back-${lv}`, [10.22, .2, .22], [0, y, rear], finish);
+    for (const side of [-1, 1]) box(`band-side-${lv}-${side}`, [.22, .2, depth], [side * 5, y, Z(depth / 2)], finish);
+    for (const x of [-.18, -.08, .02]) box(`fin-${lv}-${x}`, [.12, h - .5, .12], [10 * x, lv * h + h / 2, front + .08], finish);
+  }
+  if (visible(0)) box('entrance-canopy', [2.2, .15, .75], [0, 2.6, Z(v.groundDepth) + .3], v01 ? mat.bad : mat.slab);
   // Roof
   const roofY = v.roofLevel - SLAB;
   if (showRoof) {
@@ -205,8 +217,8 @@ export default function BlueprintIllustration({ scene, showLabels }: { scene: Bl
     {meshes}
     {showLabels && rooms.map(({ lv, r }) => <Annotation key={`${lv}-${r.name}`} position={[r.x, lv * h + 1.2, Z(r.d)]} text={r.name} width={r.name.length > 8 ? 3 : 1.8} />)}
     {showLabels && scene.isolate == null && <>
-      <Annotation position={[0, 1.6, Z(v.groundDepth) + 1.4]} text={`الأرضي ${formatArea(areas.ground)} م²`} tone={before ? 'discrepancy' : 'common'} width={3.6} />
-      {levels > 2 && <Annotation position={[0, 2 * h + 1.6, Z(v.upperDepth) + 1.2]} text={`المستوى العلوي ${formatArea(areas.upper)} م²`} tone="discrepancy" width={4.2} />}
+      <Annotation position={[0, 1.6, Z(v.groundDepth) + 1.4]} text={`الأرضي ${formatArea(areas.ground)} م²`} tone={v01 ? 'discrepancy' : 'line'} width={3.6} />
+      {levels > 2 && <Annotation position={[0, 2 * h + 1.6, Z(v.upperDepth) + 1.2]} text={`المستوى العلوي ${formatArea(areas.upper)} م²`} tone={v02 ? 'discrepancy' : 'line'} width={4.2} />}
       <Annotation position={[0, v.parapetTop + 1, Z(v.upperDepth / 2)]} text={`${v.rev} · السطح +${v.roofLevel.toFixed(2)}`} width={4} />
     </>}
   </group>;

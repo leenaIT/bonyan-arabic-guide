@@ -49,3 +49,4 @@ use the editor.
 - The welcome page is a separate public route; the root remains the map workspace to preserve existing URLs and selection flow.
 - Welcome-page animations are isolated presentation-only explorers; illustrative regulation previews never supply values to parcel analysis.
 - The prepared-blueprint simulation lives in `src/data/blueprint-sample.json` + `src/lib/blueprint-sample.ts` (tested): recognized only by SHA-256 of file bytes, with its own rectangular plot and 3D branch (`BlueprintIllustration`) that replaces the parcel illustration only while the sample review is active — keeps sample findings from leaking into parcel 725.
+- Workspace journeys share `RegulatoryResultCard` presentation and browser-only `scene-materials` finishes; independent regulatory data and geometry remain separate to prevent cross-journey findings.
