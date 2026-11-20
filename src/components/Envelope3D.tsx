@@ -3,6 +3,8 @@ import { OrbitControls, Html, Environment, Lightformer, Edges, ContactShadows } 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import ParcelIllustration, { type Illustration } from './workspace/ParcelIllustration';
+import BlueprintIllustration from './workspace/BlueprintIllustration';
+import type { BlueprintScene } from '@/lib/blueprint-sample';
 import { polygonCenter, parcelFrame } from '@/lib/geometry';
 import { regulations } from '@/lib/workspace-data';
 import type { ParcelElement } from '@/lib/illustration-details';
@@ -15,7 +17,9 @@ export interface Building { width: number; depth: number; floors: number; floorH
 
 export interface EnvelopeProps {
   cameraCommand?: { id: number; kind: 'reset' | 'in' | 'out' };
-  illustration?: Illustration;
+  illustration?: Illustration | undefined;
+  /** Prepared-blueprint review state; replaces the parcel illustration while set. */
+  blueprint?: BlueprintScene | null;
   selectedElement?: ParcelElement | null;
   onElementSelect?: (element: ParcelElement | null) => void;
   parcelPolygon?: [number, number][];
@@ -227,12 +231,12 @@ export default function Envelope3D(props: EnvelopeProps) {
           <Lightformer intensity={1.6} position={[0, 6, 0]} scale={[12, 12, 1]} rotation-x={Math.PI / 2} />
           <Lightformer intensity={0.8} color="#e9dcc2" position={[-6, 2, 2]} rotation-y={Math.PI / 2} scale={[20, 2, 1]} />
         </Environment>
-        {props.illustration ? <ParcelIllustration {...props} /> : <Scene {...props} />}
+        {props.blueprint ? <BlueprintIllustration scene={props.blueprint} showLabels={!!props.layers?.dims} /> : props.illustration ? <ParcelIllustration {...props} /> : <Scene {...props} />}
         <ContactShadows position={[0, 0.03, 0]} opacity={0.25} scale={size * 3} blur={2.5} far={20} />
         <OrbitControls makeDefault enableDamping={!props.illustration} enabled={props.interactive !== false} autoRotate={!!props.autoRotate} autoRotateSpeed={0.6} maxPolarAngle={Math.PI / 2.05} minDistance={15} maxDistance={180} />
-        <CameraRig view={props.view ?? "perspective"} size={size} polygon={props.parcelPolygon} illustrative={!!props.illustration} command={props.cameraCommand} />
+        <CameraRig view={props.view ?? "perspective"} size={size} polygon={props.parcelPolygon} illustrative={!!props.illustration || !!props.blueprint} command={props.cameraCommand} />
       </Canvas>
-      {props.illustration && !props.onElementSelect && <aside dir="rtl" className="parcel-scene-summary" aria-label="دليل ألوان التصور التنظيمي">
+      {props.illustration && !props.blueprint && !props.onElementSelect && <aside dir="rtl" className="parcel-scene-summary" aria-label="دليل ألوان التصور التنظيمي">
         <ul><li><span className="scene-swatch scene-swatch-common" />نطاق مشترك بين المصدرين</li><li><span className="scene-swatch scene-swatch-discrepancy" />اختلاف غير محسوم — ليس مخالفة</li><li><span className="scene-swatch scene-swatch-review" />يتطلب مراجعة مختص</li></ul>
         <p>{regulations.requirements.find(r => r.id === 'floors')?.value} · مسطحات توضيحية وليست حدود بناء معتمدة</p>
         <p className="scene-review-note">الارتفاع بالمتر: غير متاح · {regulations.requirements.find(r => r.id === 'setbacks')?.value}</p>

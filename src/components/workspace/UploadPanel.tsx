@@ -1,36 +1,92 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Upload, FileText, Loader2, Eye, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { Upload, FileText, Loader2, Eye, CheckCircle2, Wrench, Download, AlertTriangle, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { FloorPlan } from '@/components/FloorPlan';
-export function UploadPanel({ active, onAnalysis }: { active: boolean; onAnalysis?: (supported: boolean) => void }) {
-  const [name, setName] = useState<string | null>(null), [file, setFile] = useState<File | null>(null), [url, setUrl] = useState<string | null>(null);
-  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle'), [viewing, setViewing] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const analysis = useRef(onAnalysis);
-  analysis.current = onAnalysis;
+import { BlueprintPdfDialog } from './BlueprintPdfDialog';
+import { cn } from '@/lib/utils';
+import type { SourceReference } from '@/lib/workspace-data';
+import { blueprintSample, blueprintDocuments, evaluateFinding, formatArea, formatPercent, isPreparedSample, type BlueprintFindingId, type BlueprintScene, type BlueprintVersion } from '@/lib/blueprint-sample';
+
+type Phase = 'idle' | 'checking' | 'ready' | 'analyzing' | 'analyzed' | 'fixing' | 'fixed';
+const ANALYSIS_MS = 2200, FIX_MS = 1400;
+
+export function UploadPanel({ active, onAnalysis, onSource, onBlueprint }: { active: boolean; onAnalysis?: (supported: boolean) => void; onSource?: (ref: SourceReference) => void; onBlueprint?: (scene: BlueprintScene | null) => void }) {
+  const [file, setFile] = useState<File | null>(null), [url, setUrl] = useState<string | null>(null), [name, setName] = useState<string | null>(null);
+  const [sample, setSample] = useState(false), [phase, setPhase] = useState<Phase>('idle');
+  const [version, setVersion] = useState<BlueprintVersion>('before'), [highlight, setHighlight] = useState<BlueprintFindingId | null>(null), [viewing, setViewing] = useState(false);
+  const input = useRef<HTMLInputElement>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null), token = useRef(0);
+  const analysis = useRef(onAnalysis); analysis.current = onAnalysis;
+  const blueprint = useRef(onBlueprint); blueprint.current = onBlueprint;
+  const clearTimer = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
+  useEffect(() => () => clearTimer(), []);
   useEffect(() => { if (!file) { setUrl(null); return; } const objectUrl = URL.createObjectURL(file); setUrl(objectUrl); return () => URL.revokeObjectURL(objectUrl); }, [file]);
-  useEffect(() => { if (state !== 'busy') return; const timer = setTimeout(() => { setState('done'); analysis.current?.(true); }, 2200); return () => clearTimeout(timer); }, [state]);
-  const start = (selected: File | null) => { if (!active) return; setFile(selected); setName(selected?.name ?? 'مخطط-تجريبي-فيلا.pdf'); setState(selected ? 'done' : 'busy'); if (selected) analysis.current?.(false); };
+  const reviewed = sample && (phase === 'analyzed' || phase === 'fixing' || phase === 'fixed');
+  useEffect(() => { blueprint.current?.(reviewed ? { version, highlight } : null); }, [reviewed, version, highlight]);
+  useEffect(() => () => blueprint.current?.(null), []);
+
+  const reset = () => { clearTimer(); token.current++; setFile(null); setName(null); setSample(false); setPhase('idle'); setVersion('before'); setHighlight(null); setViewing(false); if (input.current) input.current.value = ''; };
+  const openSample = () => { if (!active) return; reset(); setSample(true); setName(blueprintDocuments.before.filename); setPhase('ready'); setViewing(true); };
+  const upload = async (selected: File) => {
+    if (!active) return; reset(); const id = token.current;
+    setFile(selected); setName(selected.name); setPhase('checking');
+    const recognized = selected.type === 'application/pdf' || selected.name.toLowerCase().endsWith('.pdf') ? await isPreparedSample(selected).catch(() => false) : false;
+    if (id !== token.current) return; // the document changed while hashing
+    setSample(recognized); setPhase('ready');
+    if (recognized) setViewing(true); else analysis.current?.(false);
+  };
+  const analyze = () => { clearTimer(); setPhase('analyzing'); timer.current = setTimeout(() => { setPhase('analyzed'); analysis.current?.(true); }, ANALYSIS_MS); };
+  const fix = () => { clearTimer(); setPhase('fixing'); setHighlight(null); timer.current = setTimeout(() => { setPhase('fixed'); setVersion('after'); }, FIX_MS); };
+  const fixed = phase === 'fixed';
+  const docUrl = sample ? (version === 'after' && fixed ? blueprintDocuments.after.url : (file ? url : blueprintDocuments.before.url)) : url;
+
   return <section className="glass shrink-0 rounded-2xl p-2.5">
     <div className="mb-2 flex items-center justify-between gap-2 text-sm font-semibold"><span>تحليل المخطط الهندسي</span><span className="text-[10px] font-normal text-ivory/50">PDF · PNG · JPG · DWG (قريبًا)</span></div>
-    <input ref={input} type="file" aria-label="رفع المخطط" accept=".pdf,.png,.jpg,.jpeg" className="hidden" onChange={e => { const selected = e.target.files?.[0]; if (selected) start(selected); }} />
-    {state === 'idle' ? <div onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const selected = e.dataTransfer.files[0]; if (selected) start(selected); }} className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-ivory/25 p-3 text-xs text-ivory/70">
+    <input ref={input} type="file" aria-label="رفع المخطط" accept=".pdf,.png,.jpg,.jpeg" className="hidden" onChange={e => { const selected = e.target.files?.[0]; if (selected) void upload(selected); }} />
+    {phase === 'idle' ? <div onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const selected = e.dataTransfer.files[0]; if (selected) void upload(selected); }} className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-ivory/25 p-3 text-xs text-ivory/70">
       <Button variant="ghost" disabled={!active} className="h-auto flex-1 whitespace-normal p-0 text-xs hover:bg-transparent hover:text-sand" onClick={() => input.current?.click()}><Upload className="text-sand" />اسحب الملف هنا أو اضغط للرفع</Button>
-      <Button size="sm" variant="ghost" disabled={!active} onClick={() => start(null)} className="h-auto bg-ivory/10 px-2 py-1 text-xs hover:bg-ivory/20">مخطط تجريبي</Button>
+      <Button size="sm" variant="ghost" disabled={!active} onClick={openSample} className="h-auto bg-ivory/10 px-2 py-1 text-xs hover:bg-ivory/20">تجربة المخطط النموذجي</Button>
     </div> : <div className="space-y-2 text-xs">
-      <div className="flex gap-2 rounded-lg bg-ivory/5 p-2"><FileText className="h-4 w-4 shrink-0 text-sand" /><span className="min-w-0 flex-1 truncate">{name}</span><Button variant="ghost" className="h-auto p-0 text-xs text-ivory/50" onClick={() => { setState('idle'); setFile(null); if (input.current) input.current.value = ''; }}>تغيير</Button></div>
-      {file ? <div className="flex flex-wrap items-center gap-2"><span className="text-ivory/60">معاينة فقط؛ تحليل الملفات العشوائية غير مدعوم.</span><Button variant="ghost" size="sm" onClick={() => setViewing(true)} className="h-auto p-1 text-sand"><Eye />معاينة الملف</Button><Button variant="ghost" size="sm" onClick={() => start(null)} className="h-auto p-1 text-sand">مخطط تجريبي</Button></div> : state === 'busy' ? <div role="status" className="flex gap-2 text-sand"><Loader2 className="h-4 w-4 animate-spin" />جاري عرض التحليل التجريبي…</div> : <details><summary className="cursor-pointer text-sand">نتائج التحليل التجريبي · عرض التفاصيل</summary><div className="space-y-2 pt-2">
-        <div className="text-ivory/60">سيناريو مستقل للتوضيح، وليس تقييمًا للقطعة 725 أو للملف المرفوع.</div>
-        <div className="grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-bad/20 p-1.5"><div className="text-base font-bold text-bad">2</div>مخالفات تجريبية</div><div className="rounded-lg bg-ok/20 p-1.5"><div className="text-base font-bold text-ok">8</div><CheckCircle2 className="inline h-3 w-3" /> متوافق</div><div className="rounded-lg bg-warn/20 p-1.5"><div className="text-base font-bold text-warn">1</div>مراجعة</div></div>
-        <Button variant="ghost" size="sm" className="h-auto w-full text-sand" onClick={() => setViewing(true)}><Eye />{file ? 'عرض الملف المرفوع' : 'عرض المخطط التجريبي'}</Button>
-        <Button asChild className="h-auto w-full bg-olive py-1.5 text-xs"><Link to="/plan-analysis">عرض تفاصيل التحليل التجريبي<ArrowLeft /></Link></Button>
-        <div className="flex justify-between gap-2 text-[11px]"><Link to="/corrections" className="text-sand">التعديلات والمقارنة</Link><Link to="/design-generator" className="text-sand">توليد مخطط مبدئي</Link></div>
-      </div></details>}
+      <div className="flex gap-2 rounded-lg bg-ivory/5 p-2"><FileText className="h-4 w-4 shrink-0 text-sand" /><span className="min-w-0 flex-1 truncate">{name}</span><Button variant="ghost" className="h-auto p-0 text-xs text-ivory/50" onClick={reset}>تغيير</Button></div>
+      {phase === 'checking' ? <div role="status" className="flex gap-2 text-sand"><Loader2 className="h-4 w-4 animate-spin" />جارٍ قراءة الملف…</div>
+      : !sample ? <div className="flex flex-wrap items-center gap-2"><span className="text-ivory/60">معاينة فقط؛ تحليل الملفات العشوائية غير مدعوم.</span><Button variant="ghost" size="sm" onClick={() => setViewing(true)} className="h-auto p-1 text-sand"><Eye />معاينة الملف</Button><Button variant="ghost" size="sm" onClick={openSample} className="h-auto p-1 text-sand">تجربة المخطط النموذجي</Button></div>
+      : <div className="space-y-2">
+        <div className="rounded-md bg-warn/15 px-2 py-1 text-[11px] leading-relaxed text-warn">{blueprintSample.label} · {blueprintSample.separationNote}</div>
+        <div className="flex flex-wrap gap-2"><Button variant="ghost" size="sm" onClick={() => setViewing(true)} className="h-auto p-1 text-sand"><Eye />عرض المخطط ({fixed && version === 'after' ? 'REV B' : 'REV A'})</Button>
+          {phase === 'ready' && <Button size="sm" onClick={analyze} className="h-auto bg-olive py-1 text-xs hover:bg-olive/80">فحص المخطط</Button>}</div>
+        {phase === 'analyzing' && <div role="status" className="flex gap-2 text-sand"><Loader2 className="h-4 w-4 animate-spin" />جارٍ محاكاة فحص المخطط…</div>}
+        {reviewed && <>
+          {fixed && <div className="flex gap-1" role="group" aria-label="نسخة المخطط">{(['before', 'after'] as const).map(v => <Button key={v} variant="ghost" size="sm" onClick={() => setVersion(v)} className={cn('h-7 flex-1 text-xs', version === v ? 'bg-olive text-ivory' : 'bg-ivory/10')}>{v === 'before' ? 'قبل الإصلاح' : 'بعد الإصلاح'}</Button>)}</div>}
+          <ul className="max-h-64 space-y-2 overflow-y-auto pe-1">{blueprintSample.findings.map(f => {
+            const id = f.id as BlueprintFindingId, r = evaluateFinding(id, 'before'), selected = highlight === id;
+            return <li key={id} className={cn('rounded-lg border p-2 leading-relaxed', selected ? 'border-bad bg-bad/10' : 'border-ivory/10 bg-ivory/5')}>
+              <button type="button" className="flex w-full items-start gap-2 text-right" aria-pressed={selected} disabled={phase !== 'analyzed'} onClick={() => setHighlight(selected ? null : id)}>
+                {fixed ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bad" />}
+                <span className="flex-1 font-semibold">{id} · {f.title}</span>
+                <span className={cn('rounded px-1 text-[10px]', fixed ? 'bg-ok/20 text-ok' : 'bg-bad/20 text-bad')}>{fixed ? 'عولجت في REV B' : 'مخالفة'}</span>
+              </button>
+              {'assumption' in f && f.assumption && <p className="mt-1 text-[11px] text-warn">{f.assumption}</p>}
+              <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px]">
+                <dt className="text-ivory/55">الحالي</dt><dd>{formatArea(r.current)} م² / {formatPercent(r.ratio)}</dd>
+                <dt className="text-ivory/55">الحد</dt><dd>{f.limitLabel} · {f.clause}</dd>
+                <dt className="text-ivory/55">الحساب</dt><dd dir="ltr" className="text-right">{formatArea(r.current)} ÷ {formatArea(r.base)} × 100 = {formatPercent(r.ratio)} · المسموح {+r.allowed.toFixed(3)} م² · الزيادة {+r.excess.toFixed(3)} م²</dd>
+              </dl>
+              <p className="mt-1 text-[11px] text-ivory/75">{f.explanation}</p>
+              <p className="mt-1 text-[11px]"><span className="text-olive">التصحيح المختار: </span>{f.correction}</p>
+              <Button variant="link" size="sm" className="h-auto p-0 text-[11px] text-sand" onClick={() => onSource?.({ documentId: blueprintSample.reference.documentId, page: blueprintSample.reference.page, clause: `${f.clause} — القسم ${blueprintSample.reference.section}، الصفحة المطبوعة ${blueprintSample.reference.printedPage}` })}><BookOpen />عرض المرجع</Button>
+            </li>;
+          })}</ul>
+          <p className="text-[10px] leading-relaxed text-ivory/55">يبقى تعارض نسبة 70% و75% بين مصادر القطعة 725 قيد مراجعة المختص، ولا تعني معالجة هذين البندين اكتمال المراجعة التنظيمية أو الهندسية.</p>
+          {phase === 'analyzed' && <Button onClick={fix} className="h-auto w-full bg-olive py-1.5 text-xs hover:bg-olive/80"><Wrench />إصلاح</Button>}
+          {phase === 'fixing' && <div role="status" className="flex gap-2 text-sand"><Loader2 className="h-4 w-4 animate-spin" />جارٍ تطبيق التصحيح…</div>}
+          {fixed ? <Button asChild variant="ghost" className="h-auto w-full bg-ivory/10 py-1.5 text-xs text-sand"><a href={blueprintDocuments.after.url} download={blueprintDocuments.after.filename}><Download />تصدير المخطط المعدّل</a></Button> : <Button disabled variant="ghost" className="h-auto w-full bg-ivory/5 py-1.5 text-xs"><Download />تصدير المخطط المعدّل</Button>}
+        </>}
+      </div>}
+      <div className="flex justify-between gap-2 text-[11px]"><Link to="/corrections" className="text-sand">التعديلات والمقارنة</Link><Link to="/design-generator" className="text-sand">توليد مخطط مبدئي</Link></div>
     </div>}
-    <Dialog open={viewing} onOpenChange={setViewing}><DialogContent className="glass flex h-[85dvh] max-w-[94vw] flex-col overflow-hidden bg-forest p-4 text-ivory sm:max-w-[94vw]"><DialogTitle className="pr-8 text-sm">{name}</DialogTitle><div className="min-h-0 flex-1 overflow-auto">
-      {file && url ? file.type.startsWith('image/') ? <img src={url} alt={name ?? 'المخطط المرفوع'} className="h-full w-full object-contain" /> : file.type === 'application/pdf' ? <iframe src={url} title="المخطط المرفوع" className="h-full w-full" /> : <p className="p-4 text-warn">معاينة هذا النوع غير متاحة؛ DWG تكامل مستقبلي.</p> : <FloorPlan highlight="front" />}
-    </div></DialogContent></Dialog>
+    {sample && docUrl ? <BlueprintPdfDialog open={viewing} onOpenChange={setViewing} url={docUrl} title={fixed && version === 'after' ? blueprintDocuments.after.filename : (name ?? '')} version={fixed ? version : 'before'} onVersion={setVersion} canCompare={fixed} />
+    : <Dialog open={viewing} onOpenChange={setViewing}><DialogContent className="glass flex h-[85dvh] max-w-[94vw] flex-col overflow-hidden bg-forest p-4 text-ivory sm:max-w-[94vw]"><DialogTitle className="pr-8 text-sm">{name}</DialogTitle><div className="min-h-0 flex-1 overflow-auto">
+      {file && url && file.type.startsWith('image/') ? <img src={url} alt={name ?? 'المخطط المرفوع'} className="h-full w-full object-contain" /> : file && url && file.type === 'application/pdf' ? <iframe src={url} title="المخطط المرفوع" className="h-full w-full" /> : <p className="p-4 text-warn">معاينة هذا النوع غير متاحة؛ DWG تكامل مستقبلي.</p>}
+    </div></DialogContent></Dialog>}
   </section>;
 }

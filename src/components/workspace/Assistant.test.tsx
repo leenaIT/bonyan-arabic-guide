@@ -29,5 +29,5 @@ it('reports uploaded files as unsupported and demo plans as an independent scena
   const view = render(<Assistant {...props} planEvent={{ id: 1, supported: false }} />);
   expect(screen.getByRole('log').textContent).toContain('لا يدعم العرض التجريبي تحليل محتوى الملفات العشوائية');
   view.rerender(<Assistant {...props} planEvent={{ id: 2, supported: true }} />);
-  expect(screen.getByRole('log').textContent).toContain('مخالفتان توضيحيتان');
+  expect(screen.getByRole('log').textContent).toContain('محاكاة فحص المخطط النموذجي');
 });

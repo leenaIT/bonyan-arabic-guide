@@ -26,3 +26,4 @@
 - [ ] Verify PDFs on the published application — awaits publication of this update.
 # Migration
 - [ ] Re-upload logos, villa image and 2 PDFs — waiting on the files from the user.
+- [x] Prepared-blueprint simulation: upload/recognize REV A, review V-01/V-02, fix to REV B, 3D before/after, export.

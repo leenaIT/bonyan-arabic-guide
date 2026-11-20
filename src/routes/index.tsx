@@ -17,6 +17,7 @@ import { sources } from '@/lib/workspace-data';
 import { LocationSearch } from '@/components/workspace/LocationSearch';
 import { PreviousProjects } from '@/components/workspace/PreviousProjects';
 import { verifiedLocation, type MapLocation } from '@/lib/map-locations';
+import { blueprintSample, type BlueprintScene } from '@/lib/blueprint-sample';
 const ParcelMap = lazy(() => import("@/components/workspace/ParcelMap"));
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -36,6 +37,8 @@ export const Route = createFileRoute("/")({
 const polygon = projectParcel(parcel.coordinates, parcel.center);
 const xs = polygon.map(p => p[0]), zs = polygon.map(p => p[1]);
 const bounds = { width: Math.max(...xs) - Math.min(...xs), depth: Math.max(...zs) - Math.min(...zs) };
+const samplePlot = blueprintSample.plot;
+const samplePolygon: [number, number][] = [[-samplePlot.width / 2, -samplePlot.depth / 2], [samplePlot.width / 2, -samplePlot.depth / 2], [samplePlot.width / 2, samplePlot.depth / 2], [-samplePlot.width / 2, samplePlot.depth / 2]];
 const views: [View, string][] = [["perspective", "منظور ثلاثي الأبعاد"], ["top", "عرض علوي"]];
 function Workspace() {
   const [location, setLocation] = useState<MapLocation>(verifiedLocation);
@@ -49,10 +52,11 @@ function Workspace() {
   const [planEvent, setPlanEvent] = useState<{ id: number; supported: boolean } | null>(null);
   const [cameraCommand, setCameraCommand] = useState<{ id: number; kind: 'reset' | 'in' | 'out' }>({ id: 0, kind: 'reset' });
   const [notice, setNotice] = useState<string | null>(null);
+  const [blueprint, setBlueprint] = useState<BlueprintScene | null>(null);
   const active = stage === "active";
   const selectLocation = (next: MapLocation, move = true) => {
     setNotice(null);
-    if (next.id !== location.id) { setRetrieved(false); setSelectedElement(null); setSource(null); setPlanEvent(null); setOpen(false); setStage('land'); }
+    if (next.id !== location.id) { setRetrieved(false); setSelectedElement(null); setSource(null); setPlanEvent(null); setBlueprint(null); setOpen(false); setStage('land'); }
     else setStage(current => current === 'map' ? 'land' : current);
     setLocation(next);
     if (move) setMapTarget(current => ({ location: next, id: (current?.id ?? 0) + 1 }));
@@ -65,6 +69,8 @@ function Workspace() {
   const [firstCoverage, secondCoverage] = regulations.verifiedDisplayParameters.coverageScenarios;
   const props = { parcel: bounds, parcelPolygon: polygon, setbacks: { front: 0, rear: 0, side: 0 }, maxHeight: 0, layers: { envelope: false, restricted: false, unresolved: retrieved, building: retrieved, context: false, dims: false }, view, building: null,
     illustration: { coverage: [firstCoverage?.ratio ?? 0, secondCoverage?.ratio ?? 0] as [number, number], floors: regulations.verifiedDisplayParameters.floors.count, comparison: COMPARISON_MODE, footprint: retrieved, floorsVisible: retrieved, references: false } };
+  const sceneProps = blueprint ? { ...props, parcel: { width: samplePlot.width, depth: samplePlot.depth }, parcelPolygon: samplePolygon, blueprint, illustration: undefined } : props;
+  const sampleCaption = blueprint ? `${blueprintSample.label} · ${blueprintSample.versions[blueprint.version].rev} · ${blueprintSample.separationNote}` : null;
   const completeReview = () => setRetrieved(true);
   const command = (kind: 'reset' | 'in' | 'out') => setCameraCommand(c => ({ id: c.id + 1, kind }));
   const sourceCaption = regulations.verifiedDisplayParameters.coverageScenarios.map(scenario => `${sources.find(s => s.id === scenario.source.documentId)?.title} ${scenario.ratio * 100}% · صفحة ${scenario.source.page}`).join(' ↔ ');
@@ -97,23 +103,23 @@ function Workspace() {
     <div className="workspace-column absolute bottom-4 right-4 top-20 z-10 flex min-h-0 w-[min(380px,calc(100%-2rem))] flex-col gap-3 max-[699px]:top-[66%]">
       <section data-collapsed={collapsed} className="workspace-preview glass relative min-h-0 overflow-hidden rounded-2xl">
         <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-1 p-2"><span className="rounded-full bg-forest/70 px-2.5 py-1 text-xs font-semibold">المعاينة ثلاثية الأبعاد</span><div className="flex gap-1">{!collapsed && <Button variant="ghost" disabled={!retrieved} onClick={() => setOpen(true)} title="تكبير النموذج" aria-label="تكبير النموذج" className="h-auto bg-forest/70 p-1.5 hover:bg-olive"><Maximize2 /></Button>}<Button variant="ghost" onClick={() => setCollapsed(v => !v)} title={collapsed ? 'استعادة المعاينة' : 'طي المعاينة'} aria-label={collapsed ? 'استعادة المعاينة' : 'طي المعاينة'} className="h-auto bg-forest/70 p-1.5">{collapsed ? <ChevronDown /> : <ChevronUp />}</Button></div></div>
-        {!collapsed && <>{active && retrieved ? <Scene3D {...props} view="perspective" interactive /> : <div className="flex h-full items-center justify-center px-4 text-center text-xs text-ivory/50">بانتظار اختيار الأرض وتأكيد المشروع</div>}{active && <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-forest/85 px-2 py-1 text-center text-[10px]">تصور معماري توضيحي — غير معتمد هندسيًا{retrieved && <span> · أرضي + أول</span>}</div>}</>}
+        {!collapsed && <>{active && retrieved ? <Scene3D {...sceneProps} view="perspective" interactive /> : <div className="flex h-full items-center justify-center px-4 text-center text-xs text-ivory/50">بانتظار اختيار الأرض وتأكيد المشروع</div>}{active && <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-forest/85 px-2 py-1 text-center text-[10px]">{sampleCaption ?? <>تصور معماري توضيحي — غير معتمد هندسيًا{retrieved && <span> · أرضي + أول</span>}</>}</div>}</>}
       </section>
       <Assistant key={location.id} planEvent={planEvent} active={active} selectionId={active ? `${parcel.number}:فيلا سكنية` : null} onOpen3D={() => setOpen(true)} onRetrieve={completeReview} onSource={setSource} />
-      <UploadPanel active={active && retrieved} onAnalysis={supported => setPlanEvent(e => ({ id: (e?.id ?? 0) + 1, supported }))} />
+      <UploadPanel active={active && retrieved} onSource={setSource} onBlueprint={setBlueprint} onAnalysis={supported => setPlanEvent(e => ({ id: (e?.id ?? 0) + 1, supported }))} />
     </div>
     <Dialog open={open} onOpenChange={value => { setOpen(value); if (!value) setSelectedElement(null); }}><DialogContent dir="rtl" className="glass flex h-[88dvh] max-w-[94vw] flex-col gap-0 overflow-hidden border-ivory/10 bg-transparent p-0 text-ivory sm:max-w-[94vw]">
       <DialogTitle className="sr-only">النموذج ثلاثي الأبعاد للقطعة 725</DialogTitle><DialogDescription className="sr-only">تصور معماري توضيحي — غير معتمد هندسيًا</DialogDescription>
       <div className="flex flex-wrap items-center gap-2 border-b border-ivory/10 p-3 pr-12">{views.map(([key, label]) => <Button variant="ghost" size="sm" key={key} onClick={() => setView(key)} className={cn("text-xs", view === key ? "bg-olive text-ivory" : "bg-ivory/10")}>{label}</Button>)}<Button variant="ghost" size="icon" aria-label="إعادة ضبط العرض" title="إعادة ضبط العرض" onClick={() => { setView('perspective'); command('reset'); }}><RotateCcw /></Button><Button variant="ghost" size="icon" aria-label="تكبير" title="تكبير" onClick={() => command('in')}><Plus /></Button><Button variant="ghost" size="icon" aria-label="تصغير" title="تصغير" onClick={() => command('out')}><Minus /></Button></div>
       <div className="flex min-h-0 w-full flex-1 flex-col md:flex-row">
-        {detail && <aside aria-label="تفاصيل الجزء المحدد" className="glass z-10 max-h-[34%] shrink-0 overflow-y-auto border-b border-ivory/10 p-4 md:max-h-none md:w-64 md:border-b-0 md:border-l">
+        {detail && !blueprint && <aside aria-label="تفاصيل الجزء المحدد" className="glass z-10 max-h-[34%] shrink-0 overflow-y-auto border-b border-ivory/10 p-4 md:max-h-none md:w-64 md:border-b-0 md:border-l">
           <h3 className="text-sm font-semibold">{detail.name}</h3>
           <dl className="mt-3 space-y-3 text-xs leading-relaxed"><div><dt className="text-ivory/60">القيمة الموثقة</dt><dd>{detail.value}</dd></div><div><dt className="text-ivory/60">المساحة بالمتر المربع</dt><dd>غير متاحة في ملف الاشتراطات</dd></div><div><dt className="text-ivory/60">الحالة</dt><dd className={detail.unresolved ? 'text-warn' : 'text-olive'}>{detail.status}</dd></div></dl>
           <div className="mt-4 space-y-2"><p className="text-xs text-ivory/60">المصدر</p>{detail.sources.length ? detail.sources.map(ref => <Button key={`${ref.documentId}:${ref.page}`} variant="link" className="h-auto w-full justify-start whitespace-normal p-0 text-right text-xs leading-relaxed text-sand" onClick={() => setSource(ref)}>{sources.find(s => s.id === ref.documentId)?.title} · صفحة {ref.page}</Button>) : <p className="text-xs text-ivory/60">مرجع الحدود غير متاح في ملف الاشتراطات</p>}</div>
         </aside>}
-        <div className="relative min-h-0 min-w-0 flex-1"><p className="glass pointer-events-none absolute inset-x-3 top-3 z-10 rounded-md px-3 py-2 text-center text-xs">اضغط على أي جزء لعرض تفاصيله</p><Scene3D {...props} selectedElement={selectedElement} onElementSelect={setSelectedElement} layers={{ ...props.layers, dims: true }} cameraCommand={cameraCommand} /></div>
+        <div className="relative min-h-0 min-w-0 flex-1">{!blueprint && <p className="glass pointer-events-none absolute inset-x-3 top-3 z-10 rounded-md px-3 py-2 text-center text-xs">اضغط على أي جزء لعرض تفاصيله</p>}<Scene3D {...sceneProps} selectedElement={selectedElement} onElementSelect={setSelectedElement} layers={{ ...props.layers, dims: true }} cameraCommand={cameraCommand} /></div>
       </div>
-      <div className="shrink-0 border-t border-ivory/10 p-2 text-center text-xs text-warn">تصور معماري توضيحي — غير معتمد هندسيًا · أرضي + أول{retrieved && <p className="text-sand">{sourceCaption}</p>}</div>
+      <div className="shrink-0 border-t border-ivory/10 p-2 text-center text-xs text-warn">{sampleCaption ?? <>تصور معماري توضيحي — غير معتمد هندسيًا · أرضي + أول{retrieved && <p className="text-sand">{sourceCaption}</p>}</>}</div>
     </DialogContent></Dialog>
     <PdfViewer reference={source} onClose={() => setSource(null)} />
   </div>;

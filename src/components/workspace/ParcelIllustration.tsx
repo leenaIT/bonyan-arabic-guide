@@ -13,7 +13,7 @@ function surface(points: [number, number][]) {
   return new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
 }
 
-function Annotation({ position, text, tone = 'line', width: requestedWidth }: { position: [number, number, number]; text: string; tone?: string; width?: number }) {
+export function Annotation({ position, text, tone = 'line', width: requestedWidth }: { position: [number, number, number]; text: string; tone?: string; width?: number }) {
   const texture = useMemo(() => {
     const canvas = document.createElement('canvas');
     const lines = text.split('\n');
