@@ -1,0 +1,44 @@
+[
+ {
+  "capability": "code",
+  "source": "TanStack Start app (BUNYAN)",
+  "outcome": "migrate",
+  "status": "verified",
+  "next_action": "copy source"
+ },
+ {
+  "capability": "schema",
+  "source": "drizzle migration: ai_service_state, ai_request_windows, claim_ai_request",
+  "outcome": "migrate",
+  "status": "verified",
+  "next_action": "apply Cloud migration"
+ },
+ {
+  "capability": "records",
+  "source": "AI rate-limit/pause state only (ephemeral)",
+  "outcome": "not needed",
+  "status": "accepted",
+  "next_action": "none"
+ },
+ {
+  "capability": "auth",
+  "source": "none used",
+  "outcome": "none",
+  "status": "accepted",
+  "next_action": "none"
+ },
+ {
+  "capability": "ai",
+  "source": "Claude via Lovable AI gateway (/api/chat)",
+  "outcome": "preserve",
+  "status": "verified",
+  "next_action": "verify streaming"
+ },
+ {
+  "capability": "assets",
+  "source": "Lovable asset pointers (logos, villa image, PDFs)",
+  "outcome": "preserve",
+  "status": "blocked",
+  "next_action": "user re-uploads 2 logos, villa image, 2 PDFs (stored in the old project)"
+ }
+]

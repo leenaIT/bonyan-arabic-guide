@@ -1,0 +1,28 @@
+# BUNYAN incremental update
+- [x] Replace welcome-page step cards with an interactive explorer and benefit cards with a before/after comparison; verify all states on desktop and phone.
+- [x] Add animated mock location search and previous-project selection without mixing demo parcels with verified findings.
+- [x] Add a logo-only welcome page, villa image, animated steps and benefits; connect the Home icon.
+- [x] Verify search, project selection, navigation, and desktop/mobile layouts.
+- [x] Add Claude-powered source-grounded follow-up answers to the existing session conversation.
+- [x] Verify real Claude streaming, source links, cancellation, safety rules, and tests.
+- [x] Make the expanded scene comparison-only with clickable, cited regulatory detail cards and clearer coverage surfaces.
+- [x] Verify scene selection, PDF links, clearing, and desktop/mobile layout.
+- [x] Refine only the existing villa scene: automatic ground-level coverage comparison, annotations, legend, and fitted camera.
+- [x] Match the PDF viewer to shared translucent glass; verify both viewers and retained controls.
+- [x] Start at neighborhood zoom with hidden parcel, authentic labels, scale, and selection-only focus.
+- [x] Simplify land summary and add one compact review with natural cited answers and expandable chat.
+- [x] Refine complete two-floor villa, automatic annotations, and essential expanded viewing controls.
+- [x] Connect supported demo-plan results to chat; distinguish arbitrary uploads from scripted analysis.
+- [x] Verify full journey, retained state, PDFs, and desktop/mobile layout; commit improvements.
+- [x] Improve flexible panels, compact upload, collapsible 3D, and dark scrollbars.
+- [x] Start scripted review once on confirmation and automatically show requirements/conflicts.
+- [x] Add labeled illustrative villa, coverage comparisons, connected layers, and fitted cameras.
+- [x] Highlight the unchanged parcel in red and verify desktop/mobile interactions.
+- [x] Replace workspace parcel and add land → villa selection.
+- [x] Implement JSON-driven simulated conversation and verified regulations/conflicts.
+- [x] Serve both original PDFs and add page-aware PDF viewer.
+- [x] Render actual parcel geometry and preserve plan demonstration features.
+- [x] Verify selection, chat, source navigation, 3D, uploads, and layout; commit.
+- [ ] Verify PDFs on the published application — awaits publication of this update.
+# Migration
+- [ ] Re-upload logos, villa image and 2 PDFs — waiting on the files from the user.
