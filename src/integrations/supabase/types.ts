@@ -53,6 +53,36 @@ export type Database = {
         }
         Relationships: []
       }
+      saved_projects: {
+        Row: {
+          confirmation_key: string | null
+          created_at: string
+          id: string
+          name: string
+          owner_hash: string
+          payload: Json
+          status: string
+        }
+        Insert: {
+          confirmation_key?: string | null
+          created_at?: string
+          id: string
+          name: string
+          owner_hash: string
+          payload: Json
+          status?: string
+        }
+        Update: {
+          confirmation_key?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          owner_hash?: string
+          payload?: Json
+          status?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

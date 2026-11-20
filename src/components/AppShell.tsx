@@ -6,7 +6,7 @@ import { useI18n, type Key } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const nav: { to: string; k: Key; icon: typeof Home; section?: string }[] = [
-  { to: "/", k: "workspace", icon: MapIcon },
+  { to: "/workspace", k: "workspace", icon: MapIcon },
   { to: "/dashboard", k: "dashboard", icon: Home },
   { to: "/projects", k: "projects", icon: FolderKanban },
   { to: "/new-project", k: "newProject", icon: PlusSquare },

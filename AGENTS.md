@@ -46,7 +46,8 @@ use the editor.
 - Claude follow-ups stream through the native Messages gateway in a server-only handler with verified JSON context; the existing scripted initial review remains separate, and session-only chat is not persisted.
 - AI endpoint safety uses server-only database pauses and atomic hashed-visitor rate counters; provider denials require owner recovery rather than reload retries.
 - Map search and previous-project examples share a presentation-only location catalog; only the verified parcel can activate regulatory analysis, preventing mock locations from inheriting real findings.
-- The welcome page is a separate public route; the root remains the map workspace to preserve existing URLs and selection flow.
+- The root serves the landing page, /workspace serves the map flow, and /welcome redirects home; workspace entry links must target /workspace so direct entry remains the landing page.
+- Saved guest projects use Cloud storage behind server-only hashed 256-bit browser capability checks (no public table access); confirmation UUIDs make retries idempotent and stored land/project snapshots reopen the confirmed workspace without adding account signup.
 - Welcome-page animations are isolated presentation-only explorers; illustrative regulation previews never supply values to parcel analysis.
 - The prepared-blueprint simulation lives in `src/data/blueprint-sample.json` + `src/lib/blueprint-sample.ts` (tested): recognized only by SHA-256 of file bytes, with its own rectangular plot and 3D branch (`BlueprintIllustration`) that replaces the parcel illustration only while the sample review is active — keeps sample findings from leaking into parcel 725.
 - Workspace journeys share `RegulatoryResultCard` presentation and browser-only `scene-materials` finishes; independent regulatory data and geometry remain separate to prevent cross-journey findings.

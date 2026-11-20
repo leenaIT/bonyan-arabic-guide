@@ -45,7 +45,7 @@ function Landing() {
         </nav>
         <div className="flex items-center gap-2">
           <button onClick={() => setLang(lang === "ar" ? "en" : "ar")} className="flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm"><Languages className="h-4 w-4" />{lang === "ar" ? "EN" : "ع"}</button>
-          <Button asChild><Link to="/">{t("workspace")}</Link></Button>
+          <Button asChild><Link to="/workspace">{t("workspace")}</Link></Button>
         </div>
       </header>
 
@@ -55,7 +55,7 @@ function Landing() {
           <h1 className="text-4xl font-bold leading-[1.25] text-primary md:text-5xl lg:text-[3.4rem]">{t("heroTitle")}</h1>
           <p className="mt-6 max-w-xl text-lg leading-8 text-muted-foreground">{t("heroSub")}</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button size="lg" asChild><Link to="/">{t("workspace")} <ArrowLeft className="h-4 w-4" /></Link></Button>
+            <Button size="lg" asChild><Link to="/workspace">{t("workspace")} <ArrowLeft className="h-4 w-4" /></Link></Button>
             <Button size="lg" variant="outline" asChild><Link to="/how-it-works">{t("explore")}</Link></Button>
           </div>
           <div className="mt-10 grid max-w-md grid-cols-3 gap-6 border-t pt-6 text-sm">
@@ -132,7 +132,7 @@ function Landing() {
               <p className="mt-1 max-w-2xl text-sm opacity-80">افتح مساحة العمل الخرائطية: قطعة الأرض على الخريطة، والاشتراطات طبقات قابلة للإظهار، والغلاف البنائي ثلاثي الأبعاد، والمساعد الذكي، ورفع المخطط — في شاشة واحدة.</p>
             </div>
           </div>
-          <Button size="lg" asChild><Link to="/">ادخل مساحة العمل <ArrowLeft className="h-4 w-4" /></Link></Button>
+          <Button size="lg" asChild><Link to="/workspace">ادخل مساحة العمل <ArrowLeft className="h-4 w-4" /></Link></Button>
         </div>
       </section>
 

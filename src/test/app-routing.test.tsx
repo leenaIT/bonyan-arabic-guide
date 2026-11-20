@@ -14,4 +14,10 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+  it('keeps the default entry and map workspace at distinct addresses', () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    expect(router.matchRoutes('/').at(-1)?.routeId).toBe('/');
+    expect(router.matchRoutes('/workspace').at(-1)?.routeId).toBe('/workspace');
+    expect(router.matchRoutes('/projects').at(-1)?.routeId).toBe('/projects');
+  });
 });
