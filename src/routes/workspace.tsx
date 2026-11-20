@@ -71,6 +71,8 @@ function Workspace() {
   const [cameraCommand, setCameraCommand] = useState<{ id: number; kind: 'reset' | 'in' | 'out' }>({ id: 0, kind: 'reset' });
   const [notice, setNotice] = useState<string | null>(null);
   const [blueprint, setBlueprint] = useState<BlueprintScene | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewRetry, setReviewRetry] = useState(0);
   const active = stage === "active";
   const selectLocation = (next: MapLocation, move = true) => {
     setNotice(null);
@@ -86,7 +88,7 @@ function Workspace() {
     const next = project.payload.land;
     setLocation(next); setMapTarget(current => ({ location: next, id: (current?.id ?? 0) + 1 }));
     setProjectName(project.payload.project.name); setCurrentProject(project); confirmationId.current = project.id;
-    setRetrieved(false); setSource(null); setSelectedElement(null); setBlueprint(null); setPlanEvent(null); setOpen(false); setStage('active');
+    setRetrieved(false); setReviewError(null); setReviewRetry(value => value + 1); setSource(null); setSelectedElement(null); setBlueprint(null); setPlanEvent(null); setOpen(false); setStage('active');
   };
   useEffect(() => {
     if (!requestedProject || restoredId.current === requestedProject || !saved.data) return;
@@ -121,7 +123,7 @@ function Workspace() {
     illustration: { coverage: [firstCoverage?.ratio ?? 0, secondCoverage?.ratio ?? 0] as [number, number], floors: regulations.verifiedDisplayParameters.floors.count, comparison: COMPARISON_MODE, footprint: retrieved, floorsVisible: retrieved, references: false } };
   const sceneProps = blueprint ? { ...props, parcel: { width: samplePlot.width, depth: samplePlot.depth }, parcelPolygon: samplePolygon, blueprint, illustration: undefined } : props;
   const sampleCaption = blueprint ? blueprintSample.versions[blueprint.version].rev : null;
-  const completeReview = () => setRetrieved(true);
+  const completeReview = () => { setReviewError(null); setRetrieved(true); };
   const command = (kind: 'reset' | 'in' | 'out') => setCameraCommand(c => ({ id: c.id + 1, kind }));
   const sourceCaption = regulations.verifiedDisplayParameters.coverageScenarios.map(scenario => `${sources.find(s => s.id === scenario.source.documentId)?.title} ${scenario.ratio * 100}% · صفحة ${scenario.source.page}`).join(' ↔ ');
   return <div dir="rtl" className="workspace relative h-dvh w-full overflow-hidden bg-forest text-ivory">
@@ -143,7 +145,7 @@ function Workspace() {
           {stage === "project" && <div className="mt-4 space-y-3 border-t border-ivory/10 pt-3"><label className="block text-sm" htmlFor="project-name">اسم المشروع</label><Input id="project-name" maxLength={120} value={projectName} onChange={e => setProjectName(e.target.value)} placeholder={`فيلا سكنية — قطعة ${location.number}`} className="bg-ivory/5 text-ivory" /><h3 className="text-sm font-semibold">نوع المشروع</h3><label className="flex items-center gap-2 rounded-lg bg-ivory/5 p-3 text-sm"><input type="radio" name="projectType" checked readOnly />فيلا سكنية</label><Button className="w-full bg-olive hover:bg-olive/80" disabled={saving} onClick={confirmProject}>{saving ? "جاري الحفظ…" : "تأكيد المشروع"}</Button></div>}
           {active && <>
             <div className="mt-4 text-xs text-sand">المشروع: {projectName || "فيلا سكنية"}</div>
-            <div className="mt-5 border-t border-ivory/10 pt-3"><h3 className="mb-3 text-sm font-semibold text-olive">الاشتراطات المطبقة</h3>{retrieved ? <dl className="space-y-3">{regulations.requirements.filter(req => ['use', 'floors', 'coverage', 'far', 'setbacks'].includes(req.id)).map(req => <div key={req.id} className="text-xs"><dt className="text-ivory/55">{req.title}</dt><dd className="mt-1 font-semibold">{req.value}</dd></div>)}</dl> : <p className="text-xs text-ivory/60">جاري مراجعة المصادر التنظيمية…</p>}</div>
+            <div className="mt-5 border-t border-ivory/10 pt-3"><h3 className="mb-3 text-sm font-semibold text-olive">الاشتراطات المطبقة</h3>{retrieved ? <dl className="space-y-3">{regulations.requirements.filter(req => ['use', 'floors', 'coverage', 'far', 'setbacks'].includes(req.id)).map(req => <div key={req.id} className="text-xs"><dt className="text-ivory/55">{req.title}</dt><dd className="mt-1 font-semibold">{req.value}</dd></div>)}</dl> : reviewError ? <div role="alert" className="text-xs text-ivory/60">{reviewError}<Button variant="ghost" size="sm" onClick={() => setReviewRetry(value => value + 1)}>إعادة المحاولة</Button></div> : <p className="text-xs text-ivory/60">جاري مراجعة المصادر التنظيمية…</p>}</div>
           </>}
         </>}
         {notice && <p role="status" className="mt-4 text-xs leading-relaxed text-sand">{notice}</p>}
@@ -155,7 +157,7 @@ function Workspace() {
         <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-1 p-2"><span className="rounded-full bg-forest/70 px-2.5 py-1 text-xs font-semibold">المعاينة ثلاثية الأبعاد</span><div className="flex gap-1">{!collapsed && <Button variant="ghost" disabled={!retrieved} onClick={() => setOpen(true)} title="تكبير النموذج" aria-label="تكبير النموذج" className="h-auto bg-forest/70 p-1.5 hover:bg-olive"><Maximize2 /></Button>}<Button variant="ghost" onClick={() => setCollapsed(v => !v)} title={collapsed ? 'استعادة المعاينة' : 'طي المعاينة'} aria-label={collapsed ? 'استعادة المعاينة' : 'طي المعاينة'} className="h-auto bg-forest/70 p-1.5">{collapsed ? <ChevronDown /> : <ChevronUp />}</Button></div></div>
         {!collapsed && <>{active && retrieved ? <Scene3D {...sceneProps} view="perspective" interactive /> : <div className="flex h-full items-center justify-center px-4 text-center text-xs text-ivory/50">بانتظار اختيار الأرض وتأكيد المشروع</div>}{active && <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-forest/85 px-2 py-1 text-center text-[10px]">{sampleCaption ?? <>تصور معماري توضيحي — غير معتمد هندسيًا{retrieved && <span> · أرضي + أول</span>}</>}</div>}</>}
       </section>
-      <Assistant key={currentProject?.id ?? location.id} planEvent={planEvent} active={active} selectionId={active ? `${parcel.number}:فيلا سكنية` : null} onOpen3D={() => setOpen(true)} onRetrieve={completeReview} onSource={setSource} />
+      <Assistant key={`${currentProject?.id ?? location.id}:${reviewRetry}`} planEvent={planEvent} active={active && location.verified} selectionId={active && location.verified ? `${location.number}:${currentProject?.payload.project.type ?? 'فيلا سكنية'}` : null} onOpen3D={() => setOpen(true)} onRetrieve={completeReview} onReviewError={setReviewError} onSource={setSource} />
       <UploadPanel active={active && retrieved} onSource={setSource} onBlueprint={setBlueprint} onAnalysis={supported => setPlanEvent(e => ({ id: (e?.id ?? 0) + 1, supported }))} />
     </div>
     <Dialog open={open} onOpenChange={value => { setOpen(value); if (!value) setSelectedElement(null); }}><DialogContent dir="rtl" className="glass flex h-[88dvh] max-w-[94vw] flex-col gap-0 overflow-hidden border-ivory/10 bg-transparent p-0 text-ivory sm:max-w-[94vw]">

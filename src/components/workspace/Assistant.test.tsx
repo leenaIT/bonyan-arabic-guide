@@ -1,8 +1,41 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Assistant } from './Assistant';
+import { StrictMode } from 'react';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
+it('finishes review when mounted active after saving or reopening under StrictMode', async () => {
+  vi.useFakeTimers();
+  const onRetrieve = vi.fn();
+  render(<StrictMode><Assistant active selectionId="725:فيلا سكنية" onRetrieve={onRetrieve} onOpen3D={vi.fn()} onSource={vi.fn()} /></StrictMode>);
+  await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+  expect(onRetrieve).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('textbox', { name: 'رسالتك للمساعد' })).toBeEnabled();
+});
+it('stops failed retrieval and lets the user retry without replaying a completed review', async () => {
+  vi.useFakeTimers();
+  const onRetrieve = vi.fn<() => Promise<void>>().mockRejectedValueOnce(new Error('source failure')).mockResolvedValue(undefined);
+  const onReviewError = vi.fn();
+  render(<Assistant active selectionId="725:فيلا سكنية" onRetrieve={onRetrieve} onReviewError={onReviewError} onOpen3D={vi.fn()} onSource={vi.fn()} />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+  expect(onRetrieve).toHaveBeenCalledTimes(1);
+  expect(onReviewError).toHaveBeenLastCalledWith('تعذر إكمال مراجعة المصادر التنظيمية. حاول مرة أخرى.');
+  expect(screen.getByRole('textbox', { name: 'رسالتك للمساعد' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'إعادة المحاولة' }));
+  await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+  expect(onRetrieve).toHaveBeenCalledTimes(2);
+  expect(onReviewError).toHaveBeenLastCalledWith(null);
+  expect(screen.getByRole('log').textContent).toContain('75%');
+});
+it('ends loading after a retrieval never resolves', async () => {
+  vi.useFakeTimers();
+  const onReviewError = vi.fn();
+  render(<Assistant active selectionId="725:فيلا سكنية" onRetrieve={() => new Promise<void>(() => {})} onReviewError={onReviewError} onOpen3D={vi.fn()} onSource={vi.fn()} />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(16000); });
+  expect(onReviewError).toHaveBeenLastCalledWith('تعذر إكمال مراجعة المصادر التنظيمية. حاول مرة أخرى.');
+  expect(screen.getByRole('textbox', { name: 'رسالتك للمساعد' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'إعادة المحاولة' })).toBeEnabled();
+});
 it('automatically reports requirements and conflicts once, then accepts follow-up input', () => {
   vi.useFakeTimers();
   const onRetrieve = vi.fn();

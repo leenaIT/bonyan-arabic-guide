@@ -1,4 +1,6 @@
 # BUNYAN incremental update
+- [x] Unify demo/saved dropdown rows and persist confirmed demo deletion.
+- [x] Repair review timer lifecycle after save/reopen, add bounded error/retry states, and verify completion end-to-end.
 - [x] Restore the previous-project dropdown with demo lands plus newest saved projects and activate the engineering upload section; verify unchanged saving and landing entry.
 - [x] Save confirmed projects privately in Cloud, prevent duplicates, and show success/error feedback.
 - [x] Replace previous-project examples with saved projects, restore details, and confirm deletion.

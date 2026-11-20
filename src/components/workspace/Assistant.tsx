@@ -28,15 +28,21 @@ export function Assistant({
   onRetrieve,
   onSource,
   planEvent,
+  onReviewError,
+  reviewRetry = 0,
 }: {
   active: boolean;
   selectionId: string | null;
   onOpen3D: () => void;
-  onRetrieve: () => void;
+  onRetrieve: () => void | Promise<void>;
+  onReviewError?: (message: string | null) => void;
+  reviewRetry?: number;
   onSource: (s: SourceReference) => void;
   planEvent?: { id: number; supported: boolean } | null;
 }) {
   const [messages, setMessages] = useState<Message[]>([{ from: "ai", text: conversation.welcome }]);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
   const [query, setQuery] = useState(""),
     [reviewBusy, setBusy] = useState(false),
     [step, setStep] = useState<number | null>(null);
@@ -54,32 +60,55 @@ export function Assistant({
     retrieve = useRef(onRetrieve),
     seenPlan = useRef<number | null>(null);
   retrieve.current = onRetrieve;
+  const reportError = useRef(onReviewError);
+  reportError.current = onReviewError;
   useEffect(() => {
     if (!active || !shouldStartReview(selectionId, reviewed.current)) return;
     reviewed.current = selectionId;
+    let stopped = false, finished = false;
+    const fail = () => {
+      if (stopped) return;
+      stopped = true;
+      if (timer.current) clearTimeout(timer.current);
+      reviewed.current = null;
+      const error = 'تعذر إكمال مراجعة المصادر التنظيمية. حاول مرة أخرى.';
+      setReviewError(error); reportError.current?.(error);
+      setBusy(false); setStep(null); setCompleted(false);
+    };
+    const deadline = setTimeout(fail, 15000);
+    setReviewError(null); reportError.current?.(null);
     setBusy(true);
     setCompleted(false);
     let index = 0;
     const advance = () => {
+      if (stopped) return;
       if (index < conversation.steps.length) {
         setStep(index++);
         timer.current = setTimeout(advance, 500);
       } else {
-        setBusy(false);
-        setStep(null);
-        setCompleted(true);
-        setMessages((m) => [
-          ...m,
-          {
-            from: "ai",
-            text: conversation.scenarios.find((s) => s.id === "regulations")?.response ?? "",
-          },
-        ]);
-        retrieve.current();
+        const complete = () => {
+          if (stopped) return;
+          finished = true; clearTimeout(deadline);
+          setBusy(false); setStep(null); setCompleted(true);
+          setMessages(m => [...m, { from: 'ai', text: conversation.scenarios.find(s => s.id === 'regulations')?.response ?? '' }]);
+        };
+        try {
+          const response = conversation.scenarios.find(s => s.id === 'regulations')?.response;
+          if (!response) throw new Error('Missing regulatory review');
+          const pending = retrieve.current();
+          if (pending) void pending.then(complete, fail);
+          else complete();
+        } catch { fail(); }
       }
     };
     advance();
-  }, [active, selectionId]);
+    return () => {
+      stopped = true;
+      clearTimeout(deadline);
+      if (timer.current) clearTimeout(timer.current);
+      if (!finished && reviewed.current === selectionId) reviewed.current = null;
+    };
+  }, [active, selectionId, retry, reviewRetry]);
   useEffect(() => {
     if (!planEvent || seenPlan.current === planEvent.id) return;
     seenPlan.current = planEvent.id;
@@ -93,12 +122,6 @@ export function Assistant({
       },
     ]);
   }, [planEvent]);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
   }, [messages, chat.messages, busy, step, expanded]);
@@ -259,6 +282,7 @@ export function Assistant({
               })()}
             </div>
           )}
+          {reviewError && <div role="alert" className="border-s-2 border-restricted ps-3 text-sm text-ivory">{reviewError}<Button variant="ghost" size="sm" onClick={() => setRetry(value => value + 1)}>إعادة المحاولة</Button></div>}
           {step !== null ? (
             <div role="status" className="border-s-2 border-olive ps-3 text-xs text-sand">
               <div className="flex items-center gap-2">
