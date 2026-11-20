@@ -20,12 +20,12 @@ export const Route = createFileRoute('/welcome')({
 
 function WelcomePage() {
   return <div dir="rtl" className="welcome-page bg-background text-foreground">
-    <header className="mx-auto flex max-w-7xl items-center px-5 py-6 md:px-10"><Logo /></header>
     <main>
-      <section className="welcome-hero relative isolate overflow-hidden">
+      <section className="welcome-hero relative isolate overflow-hidden bg-forest">
+        <header className="absolute inset-x-0 top-0 z-10 mx-auto flex max-w-7xl items-center bg-transparent px-5 py-6 md:px-10"><Logo light /></header>
         <img src={villa.url} alt="فيلا سعودية حديثة بطابع نجدي، تحيط بها أشجار النخيل وأفق الرياض عند الغروب" className="absolute inset-0 -z-20 h-full w-full object-cover object-left" />
         <div className="welcome-hero-shade absolute inset-0 -z-10" />
-        <div className="mx-auto flex h-full max-w-7xl items-center px-5 py-12 md:px-10">
+        <div className="mx-auto flex h-full max-w-7xl items-center px-5 pb-12 pt-[108px] md:px-10">
           <div className="max-w-xl text-ivory">
             <span className="inline-flex rounded-full border border-ivory/30 bg-forest/60 px-4 py-1.5 text-xs">الاشتراطات العمرانية لمدينة الرياض</span>
             <h1 className="mt-6 text-3xl font-bold leading-[1.55] md:text-5xl">صمّم مشروعك متوافقًا مع <span className="welcome-highlight text-sand">الاشتراطات العمرانية</span> من أول خطوة</h1>

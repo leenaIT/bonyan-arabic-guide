@@ -238,7 +238,7 @@
 }
 
 .location-search { animation-duration: 280ms; }
-.welcome-hero { height: min(740px, calc(100svh - 180px)); min-height: 540px; }
+.welcome-hero { height: min(824px, calc(100svh - 96px)); min-height: 624px; }
 .welcome-hero-shade { background: linear-gradient(to left, var(--forest) 0%, color-mix(in oklch, var(--forest) 92%, transparent) 27%, color-mix(in oklch, var(--forest) 48%, transparent) 52%, transparent 78%); }
 .welcome-highlight { text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--olive) 65%, transparent); text-decoration-thickness: 6px; text-underline-offset: 8px; }
 .explorer-step { transition: color 350ms ease; }
