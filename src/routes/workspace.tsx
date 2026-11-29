@@ -25,9 +25,16 @@ import { Input } from '@/components/ui/input';
 import { saveProject } from '@/lib/saved-projects.functions';
 import { projectCredential, type SavedProject } from '@/lib/saved-projects';
 import { useSavedProjects } from '@/lib/use-saved-projects';
+import { useRegulationUpdateNotice } from '@/lib/use-regulation-update-notice';
+import { regulationUpdate, REGULATION_UPDATE_REVIEW } from '@/lib/regulation-update';
+import { readDeletedDemoProjects } from '@/lib/project-dropdown';
+import { previousProjects } from '@/lib/map-locations';
 const ParcelMap = lazy(() => import("@/components/workspace/ParcelMap"));
 export const Route = createFileRoute("/workspace")({
-  validateSearch: (search: Record<string, unknown>): { project?: string } => typeof search['project'] === 'string' ? { project: search['project'] } : {},
+  validateSearch: (search: Record<string, unknown>): { project?: string; review?: typeof REGULATION_UPDATE_REVIEW } => ({
+    ...(typeof search['project'] === 'string' ? { project: search['project'] } : {}),
+    ...(search['review'] === REGULATION_UPDATE_REVIEW ? { review: REGULATION_UPDATE_REVIEW } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "بنيان | مساحة العمل الخرائطية — اشتراطات أرضك في خريطة ونموذج ثلاثي الأبعاد" },
@@ -50,7 +57,7 @@ const samplePolygon: [number, number][] = [[-samplePlot.width / 2, -samplePlot.d
 const views: [View, string][] = [["perspective", "منظور ثلاثي الأبعاد"], ["top", "عرض علوي"]];
 function Workspace() {
   const navigate = Route.useNavigate();
-  const { project: requestedProject } = Route.useSearch();
+  const { project: requestedProject, review } = Route.useSearch();
   const saved = useSavedProjects();
   const save = useServerFn(saveProject);
   const [projectName, setProjectName] = useState('');
@@ -74,6 +81,7 @@ function Workspace() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewRetry, setReviewRetry] = useState(0);
   const active = stage === "active";
+  useRegulationUpdateNotice(stage === "map");
   const selectLocation = (next: MapLocation, move = true) => {
     setNotice(null);
     if (next.id !== location.id) { confirmationId.current = null; setCurrentProject(null); setProjectName(''); }
@@ -82,9 +90,11 @@ function Workspace() {
     setLocation(next);
     if (move) setMapTarget(current => ({ location: next, id: (current?.id ?? 0) + 1 }));
   };
-  const restoreProject = (project: SavedProject) => {
+  const restoreProject = (project: SavedProject, updateReview = false) => {
     restoredId.current = project.id;
-    void navigate({ search: { project: project.id }, replace: true });
+    const reviewable = updateReview && project.payload.land.verified;
+    void navigate({ search: { project: project.id, ...(reviewable ? { review: REGULATION_UPDATE_REVIEW } : {}) }, replace: true });
+    setNotice(updateReview && !reviewable ? regulationUpdate.unverifiedNote : null);
     const next = project.payload.land;
     setLocation(next); setMapTarget(current => ({ location: next, id: (current?.id ?? 0) + 1 }));
     setProjectName(project.payload.project.name); setCurrentProject(project); confirmationId.current = project.id;
@@ -94,7 +104,10 @@ function Workspace() {
     if (!requestedProject || restoredId.current === requestedProject || !saved.data) return;
     const project = saved.data.find(p => p.id === requestedProject);
     restoredId.current = requestedProject;
-    if (project) restoreProject(project);
+    const wantsReview = review === REGULATION_UPDATE_REVIEW;
+    const demo = wantsReview ? previousProjects.find(land => land.id === requestedProject && !readDeletedDemoProjects().includes(land.id)) : undefined;
+    if (project) restoreProject(project, wantsReview);
+    else if (demo) { restoredId.current = null; selectLocation(demo); setNotice(regulationUpdate.unverifiedNote); void navigate({ search: {}, replace: true }); }
     else setNotice('المشروع غير موجود أو تم حذفه.');
   }, [requestedProject, saved.data]);
   const selectedLand: [string, string][] = [
@@ -135,7 +148,7 @@ function Workspace() {
       <Link to="/about" className="hidden text-ivory/70 hover:text-sand sm:inline" title="عن بنيان"><Info className="h-4 w-4" /></Link><LocationSearch onSelect={selectLocation} /><Link to="/" className="text-ivory/70 hover:text-sand" title="الرئيسية" aria-label="الرئيسية"><Home className="h-4 w-4" /></Link>
     </div>
     <section className={cn("glass absolute bottom-4 left-4 top-20 z-10 flex w-64 flex-col overflow-hidden rounded-2xl lg:w-80", "max-[699px]:bottom-auto max-[699px]:top-[34%] max-[699px]:max-h-[30%] max-[699px]:w-[calc(100%-2rem)]")}>
-      <div className="border-b border-ivory/10 p-4"><div className="flex flex-wrap items-center justify-between gap-1"><span className="text-[11px] text-olive">بيانات الأرض</span><PreviousProjects onSelect={restoreProject} onSelectLand={next => { restoredId.current = null; void navigate({ search: {}, replace: true }); selectLocation(next); }} /></div><h2 className="text-lg font-semibold">{stage === "map" ? "اختيار الأرض" : `قطعة ${location.number} — حي ${location.district}`}</h2></div>
+      <div className="border-b border-ivory/10 p-4"><div className="flex flex-wrap items-center justify-between gap-1"><span className="text-[11px] text-olive">بيانات الأرض</span><PreviousProjects onSelect={project => restoreProject(project)} onSelectLand={next => { restoredId.current = null; void navigate({ search: {}, replace: true }); selectLocation(next); }} /></div><h2 className="text-lg font-semibold">{stage === "map" ? "اختيار الأرض" : `قطعة ${location.number} — حي ${location.district}`}</h2></div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {stage === "map" ? <p className="text-sm leading-relaxed text-ivory/65">حدد موقع أرضك على الخريطة</p> : <>
           <dl className="grid grid-cols-2 gap-2">{land.map(([label, value]) => <div key={label} className="min-w-0 rounded-lg bg-ivory/5 px-3 py-2"><dt className="text-[11px] text-ivory/55">{label}</dt><dd className="break-words text-sm font-semibold">{value}</dd></div>)}</dl>
@@ -157,7 +170,7 @@ function Workspace() {
         <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-1 p-2"><span className="rounded-full bg-forest/70 px-2.5 py-1 text-xs font-semibold">المعاينة ثلاثية الأبعاد</span><div className="flex gap-1">{!collapsed && <Button variant="ghost" disabled={!retrieved} onClick={() => setOpen(true)} title="تكبير النموذج" aria-label="تكبير النموذج" className="h-auto bg-forest/70 p-1.5 hover:bg-olive"><Maximize2 /></Button>}<Button variant="ghost" onClick={() => setCollapsed(v => !v)} title={collapsed ? 'استعادة المعاينة' : 'طي المعاينة'} aria-label={collapsed ? 'استعادة المعاينة' : 'طي المعاينة'} className="h-auto bg-forest/70 p-1.5">{collapsed ? <ChevronDown /> : <ChevronUp />}</Button></div></div>
         {!collapsed && <>{active && retrieved ? <Scene3D {...sceneProps} view="perspective" interactive /> : <div className="flex h-full items-center justify-center px-4 text-center text-xs text-ivory/50">بانتظار اختيار الأرض وتأكيد المشروع</div>}{active && <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-forest/85 px-2 py-1 text-center text-[10px]">{sampleCaption ?? <>تصور معماري توضيحي — غير معتمد هندسيًا{retrieved && <span> · أرضي + أول</span>}</>}</div>}</>}
       </section>
-      <Assistant key={`${currentProject?.id ?? location.id}:${reviewRetry}`} planEvent={planEvent} active={active && location.verified} selectionId={active && location.verified ? `${location.number}:${currentProject?.payload.project.type ?? 'فيلا سكنية'}` : null} onOpen3D={() => setOpen(true)} onRetrieve={completeReview} onReviewError={setReviewError} onSource={setSource} />
+      <Assistant key={`${currentProject?.id ?? location.id}:${reviewRetry}`} planEvent={planEvent} active={active && location.verified} selectionId={active && location.verified ? `${location.number}:${currentProject?.payload.project.type ?? 'فيلا سكنية'}` : null} onOpen3D={() => setOpen(true)} onRetrieve={completeReview} onReviewError={setReviewError} onSource={setSource} regulationUpdate={review === REGULATION_UPDATE_REVIEW && active && location.verified} onRegulationUpdateShown={() => { void navigate({ search: prev => (prev.project ? { project: prev.project } : {}), replace: true }); }} />
       <UploadPanel active={active && retrieved} onSource={setSource} onBlueprint={setBlueprint} onAnalysis={supported => setPlanEvent(e => ({ id: (e?.id ?? 0) + 1, supported }))} />
     </div>
     <Dialog open={open} onOpenChange={value => { setOpen(value); if (!value) setSelectedElement(null); }}><DialogContent dir="rtl" className="glass flex h-[88dvh] max-w-[94vw] flex-col gap-0 overflow-hidden border-ivory/10 bg-transparent p-0 text-ivory sm:max-w-[94vw]">

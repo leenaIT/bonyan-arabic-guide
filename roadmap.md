@@ -1,4 +1,5 @@
 # BUNYAN incremental update
+- [x] Show a once-per-session demo regulation-update notice 30 s into land selection, listing affected projects, with an agent review handoff; verified in browser.
 - [x] Unify demo/saved dropdown rows and persist confirmed demo deletion.
 - [x] Repair review timer lifecycle after save/reopen, add bounded error/retry states, and verify completion end-to-end.
 - [x] Restore the previous-project dropdown with demo lands plus newest saved projects and activate the engineering upload section; verify unchanged saving and landing entry.

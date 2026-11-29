@@ -19,6 +19,7 @@ import {
   shouldStartReview,
   type SourceReference,
 } from "@/lib/workspace-data";
+import { regulationUpdate as updateData, regulationUpdateMessage } from "@/lib/regulation-update";
 
 type Message = { from: "user" | "ai"; text: string };
 export function Assistant({
@@ -30,7 +31,11 @@ export function Assistant({
   planEvent,
   onReviewError,
   reviewRetry = 0,
+  regulationUpdate = false,
+  onRegulationUpdateShown,
 }: {
+  regulationUpdate?: boolean;
+  onRegulationUpdateShown?: () => void;
   active: boolean;
   selectionId: string | null;
   onOpen3D: () => void;
@@ -109,6 +114,17 @@ export function Assistant({
       if (!finished && reviewed.current === selectionId) reviewed.current = null;
     };
   }, [active, selectionId, retry, reviewRetry]);
+  const [updateOffer, setUpdateOffer] = useState(false);
+  const updateShown = useRef(false),
+    updateDone = useRef(onRegulationUpdateShown);
+  updateDone.current = onRegulationUpdateShown;
+  useEffect(() => {
+    if (!completed || !regulationUpdate || updateShown.current) return;
+    updateShown.current = true;
+    setMessages((m) => [...m, { from: "ai", text: regulationUpdateMessage() }]);
+    setUpdateOffer(true);
+    updateDone.current?.();
+  }, [completed, regulationUpdate]);
   useEffect(() => {
     if (!planEvent || seenPlan.current === planEvent.id) return;
     seenPlan.current = planEvent.id;
@@ -193,6 +209,20 @@ export function Assistant({
               )}
             </div>
           ))}
+          {updateOffer && chat.messages.length === 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              className="h-auto whitespace-normal rounded-full bg-olive/25 px-3 py-1.5 text-xs text-ivory hover:bg-olive/45 hover:text-ivory"
+              onClick={() => {
+                setUpdateOffer(false);
+                void send(updateData.question);
+              }}
+            >
+              {updateData.question}
+            </Button>
+          )}
           {chat.messages.map((message) => (
             <Message key={message.id} from={message.role} className="max-w-full">
               <MessageContent className="group-[.is-assistant]:text-ivory group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground">
